@@ -3,8 +3,7 @@ import { computed, onBeforeMount, ref, watch } from "vue";
 import Listbox from "./Listbox.vue";
 
 import { defaultRpcNames } from "@/lib/efsa-names";
-
-const MAX_ITEMS = 12;
+import { MAX_SELECTED_FOODS } from "@/lib/constants";
 
 // Vue instance
 const props = defineProps<{
@@ -50,8 +49,8 @@ onBeforeMount(async () => {
 
 // Change which values are selected
 function onUpdate(items: string[]) {
-  if (selected.value.length > MAX_ITEMS) {
-    selected.value = items.slice(0, MAX_ITEMS);
+  if (selected.value.length > MAX_SELECTED_FOODS) {
+    selected.value = items.slice(0, MAX_SELECTED_FOODS);
   }
 
   emit("change", [...selected.value].sort());
@@ -97,7 +96,7 @@ watch(
       @update:modelValue="onUpdate"
     />
     <div class="error-region" aria-live="polite">
-      <p v-if="selected.length === MAX_ITEMS">
+      <p v-if="selected.length === MAX_SELECTED_FOODS">
         Maximum number of food-items selected.
       </p>
     </div>
