@@ -312,9 +312,6 @@ const downloadZip = async () => {
 
 const {
   carbonFootprints,
-  foodProcessEnergy,
-  foodRecipeAmounts,
-  foodPreparationYields,
   dietFootprintsTotal,
   dietFootprintsPerRpcCategory,
   dietFootprintsPerFoodsCategory,
@@ -609,12 +606,7 @@ watch([isInitialized, isLoading], ([initialized, loading]) => {
         <div class="results-grid-large">
           <div class="results-grid-large__graph">
             <h3>Carbon footprint preview (per kg food)</h3>
-            <CarbonFootprintsChart
-              :data="carbonFootprints"
-              :process-energy="foodProcessEnergy"
-              :recipe-amounts="foodRecipeAmounts"
-              :preparation-yields="foodPreparationYields"
-            />
+            <CarbonFootprintsChart :data="carbonFootprints" />
           </div>
           <div class="results-grid-large__aside stack">
             <div>
