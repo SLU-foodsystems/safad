@@ -563,16 +563,18 @@ export function parseFoodsRecipes(recipesCsvStr: string, delimiter = ",") {
 
   const firstNRows = data.slice(0, 40);
   const codesInFirstCol = firstNRows.every(([code]) => isCode(code));
-  const codesInThirdCol = firstNRows.every(([_0, _1, code]) => isCode(code));
-  if (!codesInFirstCol || !codesInThirdCol) {
+  const codesInFourthCol = firstNRows.every(([_0, , , code]) => isCode(code));
+  if (!codesInFirstCol || !codesInFourthCol) {
     throw new CsvValidationError(CsvValidationErrorType.Unknown);
   }
 
   data.forEach(
     ([
       code,
+      _fx2Code,
       _name,
       component,
+      _componentFx2Code,
       _componentName,
       facetStr,
       _facetDescr,

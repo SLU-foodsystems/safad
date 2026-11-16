@@ -6,7 +6,7 @@ export const _extractRpcNamesFromRecipe = (recipesFileCsv: string) => {
   const names: Record<string, string> = {};
   parseCsvFile(recipesFileCsv)
     .slice(1) // drop header in csv file
-    .forEach(([code, name, ingredientCode, ingredientName]) => {
+    .forEach(([code, _fx2Code, name, ingredientCode, _ingredientFx2Code, ingredientName]) => {
       if (code && typeof code === "string" && typeof name === "string") {
         names[code] = name;
       }
