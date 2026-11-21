@@ -1,14 +1,15 @@
 calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
-  # Land Use Change
-  # We use the DeDuCE LCI dataset (Singh & Persson, 2026) for commodity-driven
-  # deforestation, discounted over 20 years. We combine it with other data sets
-  # to filter for deforestation actively driven by agriculture.
+  # Land Use Change We use the DeDuCE LCI dataset (Singh & Persson, 2026) for
+  # commodity-driven deforestation, discounted over 20 years.
+  #
+  # We combine it with other data sets to filter for deforestation driven by
+  # agriculture.
   # ----------------------------------------------------------
 
   iso2_iso3_mapping <- read_csv(
     "../codes/country-codes-iso2-iso3.csv",
     show_col_types = FALSE,
-    na = "" # Needed, otherwise Nigeria ("NA") is treated as NA...
+    na = "" # Prevent Nigeria ("NA") from being treated as NA
   ) |>
     rename(
       "Country code" = "Alpha-2 code",
@@ -36,7 +37,7 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
 
   # Deforestation attributed to agriculture (grasslands+croplands) in UNFCCC
   # National Inventory Reporting. Used as a secondary source for where the
-  # Sims et al. dataset (via OWID) is uncertain.
+  # Sims et al. dataset (via OWID) is uncertain range (0.02–0.05%).
   # Only available for ANNEX-1 countries; the rest are treated as a 'yes' as a
   # precautionary measure.
   AGRI_DEFORESTATION_THRESHOLD <- 0.01 # kha per year
@@ -53,12 +54,20 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
       `Country code`,
       negligble_agri_deforestation = (kha / forest_lu_kha) <
         AGRI_DEFORESTATION_THRESHOLD
+    ) |>
+    # Convert any NA's to FALSE
+    mutate(
+      negligble_agri_deforestation = if_else(
+        is.na(negligble_agri_deforestation),
+        FALSE,
+        negligble_agri_deforestation
+      )
     )
 
-  # Strategy for handling data points in DeDuCE with lower IQI-scores based on
-  # to what extent agriculture drives deforestation.
-  # Dataset: Annual commodity-driven deforestation 2001-2024 (area, OWID based on
-  # Sims et al. 2025) combined with FAOSTAT above.
+  # Strategy for handling data points in DeDuCE  based on to what extent
+  # agriculture drives deforestation.
+  # Dataset: Annual commodity-driven deforestation 2001-2024 (area, OWID based
+  # on Sims et al. 2025) combined with FAOSTAT above.
   df_LUC_strategy <- read_csv(
     "./Env ass data/LUC/commodity-driven-deforestation.csv",
     show_col_types = FALSE
@@ -88,25 +97,17 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
       )
     )
 
-  # DeDuCE quality score
-  IQI_THRESHOLD <- 0.4
-  deduce_iqi <- read_excel("./Env ass data/LUC/DeDuCE_data_v2.2.0_IQI.xlsx") |>
-    transmute(ISO, Item = Commodity, Year, IQI = `Integrated Quality Index`)
-
   # Put everything together
   df_LUC <- read_csv(
     "./Env ass data/LUC/DeDuCE_LCIs_20_disc.csv",
     show_col_types = FALSE
   ) |>
-    left_join(deduce_iqi, by = c("ISO", "Item", "Year")) |>
-    mutate(high_iqi = !is.na(IQI) & IQI > IQI_THRESHOLD) |>
     # Verified: no NA country codes introduced
     left_join(iso2_iso3_mapping, by = c("ISO" = "Country code (ISO3)")) |>
     transmute(
       `Country code`,
       `Crop code` = CPC_item_code,
       Year,
-      high_iqi,
       # We select the net emissions footprints, but there is also Gross,
       # and clamp any negative values to 0.
       CO2_LUC = pmax(`Net emissions footprint (tCO2/t)`, 0),
@@ -116,7 +117,6 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
     # Take the mean over all the years in the data (2020-2024) per crop and ctry
     summarise(
       CO2_LUC = mean(CO2_LUC),
-      high_iqi = sum(high_iqi) > 1, # At least two years with high IQI
       .by = c("Country code", "Crop code")
     ) |>
     left_join(df_LUC_strategy, by = "Country code") |>
@@ -128,8 +128,6 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
         negligble_agri_deforestation
       ),
       CO2_LUC = case_when(
-        # High IQI, keep DeDuCE data as it's based on satellite data
-        high_iqi ~ CO2_LUC,
         # Share of agriculture-driven deforestation high (or data missing)
         strategy == "deduce-na" | strategy == "deduce-large" ~ CO2_LUC,
         # Check UNFCCC - deduce if agricultural deforestation not negligible.
