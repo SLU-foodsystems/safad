@@ -317,17 +317,13 @@ gh_of_yields <- read_csv(
 
 # TEST: List all countries for which we have trade data, but not yields
 {
-  .mushrooms_code <- "01270"
-
   # where we have yield data, but not trade (expected to be many)
   missing_trade <- fao_yields |>
-    anti_join(trade_data, by = c("Crop code", "Country code")) |>
-    filter(`Crop code` != .mushrooms_code)
+    anti_join(trade_data, by = c("Crop code", "Country code"))
 
   # where we have trade data, but not yield (not desirable)
   missing_yields <- trade_data |>
-    anti_join(fao_yields, by = c("Crop code", "Country code")) |>
-    filter(`Crop code` != .mushrooms_code)
+    anti_join(fao_yields, by = c("Crop code", "Country code"))
 
   if (nrow(missing_yields) > 0) {
     warning(paste(
@@ -1365,11 +1361,6 @@ merged_data <- df_crops |>
 
     direct_values
   )
-
-# Append mushrooms
-df_mushrooms <- read_crop_excel("Mushrooms.xlsx", sheet = "Crop Data", skip = 0)
-merged_data <- bind_rows(merged_data, df_mushrooms)
-
 
 ################################################################################
 ################################ LIVESTOCK #####################################

@@ -60,7 +60,10 @@ country_codes <- readxl::read_excel(
 
 read_trade_data <- local({
   cache <- NULL
-  function(fpath = "./production_consumption_data_level1_2022-2024.csv", force_read = FALSE) {
+  function(
+    fpath = "./production_consumption_data_level1_2022-2024.csv",
+    force_read = FALSE
+  ) {
     if (is.null(cache) || force_read) {
       cache <<- read_csv(fpath, show_col_types = FALSE)
     }
@@ -151,16 +154,13 @@ if (nrow(missing_fao) > 0) {
     walk(warning)
 }
 
-sua_template <- sua_to_fao |>
-  filter(
-    !(is.na(`Item Code`) | `Item Code` == "" & !str_starts(`SUA Code`, "BF-"))
-  )
-
-# ---- join SUA -> RPC (expands one SUA to many RPC codes) ----
+# Join SUA <-> RPC (expands one SUA to many RPC codes)
 rpc_map_unique <- rpc_to_sua |>
   distinct(`RPC Code`, .keep_all = TRUE)
 
-base <- sua_template |>
+base <- sua_to_fao |>
+  # Filter out items we have no matchings for or do not want to include (e.g. BF- codes right now)
+  filter(!is.na(`Item Code`) & `Item Code` != "") |>
   left_join(rpc_map_unique, by = "SUA Code")
 
 # TEST: Warn on missing RPC codes
@@ -233,6 +233,8 @@ misc_ingredients <- read_excel(
   "../rpc-footprints/5 - Misc ingredients/Misc ingredients.xlsx",
   sheet = "Used in recipes"
 ) |>
+  # Remove rows where we already have data, e.g. for mushrooms
+  filter(!(`SUA code` %in% pull(distinct(base, `SUA Code`)))) |>
   mutate(Share = 1 / n(), .by = c("SUA code")) |>
   transmute(
     `RPC Code` = `Long code`,
@@ -249,105 +251,157 @@ manual_entries <- bind_rows(novel_foods, misc_ingredients)
 # Compute 'shares' (%) from absolute values
 # ------------------------------------------------------------------------------
 
-get_food_item_shares_tbl <- function(consumer_country_code) {
-  filtered <- trade_data |>
-    filter(`Consumer Country Code` == consumer_country_code) |>
-    select(`Producer Country Code`, `Item Code`, `Value`) |>
-    drop_na(`Item Code`) |>
-    filter(Value > 0)
+consumer_countries <- ll_countries |>
+  rename(
+    `Consumer Country Code` = `Country code`,
+    `Consumer Country Name` = `Country name`
+  )
 
-  if (nrow(filtered) == 0) {
-    stop(sprintf("Data for country %s not found.", consumer_country_code))
+{
+  trade_countries <- trade_data |>
+    filter(Value > 0) |>
+    distinct(`Consumer Country Code`)
+
+  missing_trade_countries <- anti_join(
+    consumer_countries,
+    trade_countries,
+    by = "Consumer Country Code"
+  )
+
+  if (nrow(missing_trade_countries) > 0) {
+    stop(sprintf(
+      "Data for country %s not found.",
+      missing_trade_countries$`Consumer Country Code`[[1]]
+    ))
   }
-
-  filtered |>
-    mutate(
-      share = Value / sum(Value),
-      .by = c("Item Code")
-    ) |>
-    # DROP all below share threshold
-    filter(share >= MIN_SHARE_THRESHOLD) |>
-    # Re-adjust so percentages add up to 100%
-    mutate(
-      share = .round_to_precision(share / sum(share), RESULT_PRECISION),
-      .by = c("Item Code")
-    ) |>
-    select(`Item Code`, `Producer Country Code`, share)
 }
 
-for (i in seq_len(nrow(ll_countries))) {
-  consumer_country_code <- ll_countries$`Country code`[[i]]
-  consumer_country_name <- ll_countries$`Country name`[[i]]
-
-  shares_tbl <- get_food_item_shares_tbl(consumer_country_code)
-
-  # ---- waste factors ----
-  # If category missing, fall back to "Other"
-  waste_filtered <- waste_factors |>
-    filter(`Country name` == consumer_country_name) |>
-    select(-`Country name`)
-  waste_fallback <- (waste_filtered |> filter(Category == "Other"))$Waste
-  base_cc <- base |>
-    left_join(waste_filtered, by = "Category") |>
-    mutate(Waste = if_else(is.na(Waste), waste_fallback, Waste))
-
-  blue_foods_for_country <- blue_foods |>
-    # If we have country-specific data: use that, otherwise, use RoW
-    group_by(`Long code`, `SUA code`) |>
-    filter(
-      if (any(`Country code` == consumer_country_code)) {
-        `Country code` == consumer_country_code
-      } else {
-        `Country code` == "RoW"
-      }
-    ) |>
-    ungroup() |>
-    transmute(
-      `RPC Code` = `Long code`,
-      `RPC Name` = `FoodEx2 name`,
-      `Producer Country Name` = `Country name`,
-      `Producer Country Code` = `Country code`,
-      Share = 1,
-      Waste = (waste_filtered |> filter(Category == "Fish"))$Waste,
-      `SUA Code` = `SUA code`,
-    )
-
-  # ---- shares: join on FAO item code ----
-  out <- base_cc |>
-    left_join(shares_tbl, by = "Item Code", relationship = "many-to-many") |>
-    # Some items will not have had shares. Assign them to RoW with share = 1
-    mutate(
-      `Producer Country Code` = coalesce(`Producer Country Code`, "RoW"),
-      share = coalesce(share, 1),
-    ) |>
-    # Add in the producer country names
-    left_join(
-      country_codes,
-      by = c("Producer Country Code" = "Country Code")
-    ) |>
-    transmute(
-      `RPC Code`,
-      `RPC Name` = `FoodEx2 Name`,
-      # If producer country name missing (e.g. RoW), keep code as name fallback
-      `Producer Country Name` = coalesce(
-        `Country Name`,
-        `Producer Country Code`
-      ),
-      `Producer Country Code`,
-      Share = share,
-      Waste,
-      `SUA Code`
-    ) |>
-    # Skip override codes (added later)
-    filter(!(`RPC Code` %in% unique(manual_entries$`RPC Code`))) |>
-    bind_rows(blue_foods_for_country, manual_entries) |>
-    arrange(`RPC Code`, `Producer Country Code`)
-
-  write_excel_csv(
-    out,
-    sprintf(
-      "../../src/default-input-files/SAFAD IP Origin and Waste of RPC/SAFAD IP Origin and Waste of RPC %s.csv",
-      consumer_country_code
-    )
+shares_tbl <- trade_data |>
+  select(
+    `Consumer Country Code`,
+    `Producer Country Code`,
+    `Item Code`,
+    Value
+  ) |>
+  drop_na(`Item Code`) |>
+  filter(Value > 0) |>
+  mutate(
+    share = Value / sum(Value),
+    .by = c("Consumer Country Code", "Item Code")
+  ) |>
+  # DROP all below share threshold
+  filter(share >= MIN_SHARE_THRESHOLD) |>
+  # Re-adjust so percentages add up to 100%
+  mutate(
+    share = .round_to_precision(share / sum(share), RESULT_PRECISION),
+    .by = c("Consumer Country Code", "Item Code")
+  ) |>
+  select(
+    `Consumer Country Code`,
+    `Producer Country Code`,
+    `Item Code`,
+    share
   )
+
+# Waste factors. If category missing, fall back to "Other".
+waste_fallback <- waste_factors |>
+  filter(Category == "Other") |>
+  transmute(
+    `Consumer Country Name` = `Country name`,
+    `Fallback Waste` = Waste
+  )
+
+# ---- blue foods ----
+blue_foods_for_country <- blue_foods |>
+  cross_join(consumer_countries) |>
+  mutate(
+    has_country_specific_data = any(
+      `Country code` == `Consumer Country Code`
+    ),
+    .by = c("Long code", "SUA code", "Consumer Country Code")
+  ) |>
+  filter(if_else(
+    has_country_specific_data,
+    `Country code` == `Consumer Country Code`,
+    `Country code` == "RoW"
+  )) |>
+  left_join(
+    waste_factors |>
+      filter(Category == "Fish") |>
+      transmute(
+        `Consumer Country Name` = `Country name`,
+        Waste
+      ),
+    by = "Consumer Country Name"
+  ) |>
+  transmute(
+    `Consumer Country Code`,
+    `RPC Code` = `Long code`,
+    `RPC Name` = `FoodEx2 name`,
+    `Producer Country Name` = `Country name`,
+    `Producer Country Code` = `Country code`,
+    Share = 1,
+    Waste,
+    `SUA Code` = `SUA code`
+  )
+
+# ---- shares: join on FAO item code ----
+out <- base |>
+  cross_join(consumer_countries) |>
+  left_join(
+    waste_factors,
+    by = c("Category", "Consumer Country Name" = "Country name")
+  ) |>
+  left_join(waste_fallback, by = "Consumer Country Name") |>
+  mutate(Waste = coalesce(Waste, `Fallback Waste`)) |>
+  select(-`Fallback Waste`) |>
+  left_join(
+    shares_tbl,
+    by = c("Consumer Country Code", "Item Code"),
+    relationship = "many-to-many"
+  ) |>
+  # Some items will not have had shares. Assign them to RoW with share = 1
+  mutate(
+    `Producer Country Code` = coalesce(`Producer Country Code`, "RoW"),
+    share = coalesce(share, 1),
+  ) |>
+  # Add in the producer country names
+  left_join(
+    country_codes,
+    by = c("Producer Country Code" = "Country Code")
+  ) |>
+  transmute(
+    `Consumer Country Code`,
+    `RPC Code`,
+    `RPC Name` = `FoodEx2 Name`,
+    # If producer country name missing (e.g. RoW), keep code as name fallback
+    `Producer Country Name` = coalesce(
+      `Country Name`,
+      `Producer Country Code`
+    ),
+    `Producer Country Code`,
+    Share = share,
+    Waste,
+    `SUA Code`
+  ) |>
+  # Skip override codes (added later)
+  filter(!(`RPC Code` %in% unique(manual_entries$`RPC Code`))) |>
+  bind_rows(
+    blue_foods_for_country,
+    cross_join(
+      manual_entries,
+      consumer_countries |> select(`Consumer Country Code`)
+    )
+  ) |>
+  arrange(`Consumer Country Code`, `RPC Code`, `Producer Country Code`)
+
+for (consumer_country_code in consumer_countries$`Consumer Country Code`) {
+  country_data <- out |>
+    filter(`Consumer Country Code` == consumer_country_code) |>
+    select(-`Consumer Country Code`)
+  fpath_out <- sprintf(
+    "../../src/default-input-files/SAFAD IP Origin and Waste of RPC/SAFAD IP Origin and Waste of RPC %s.csv",
+    consumer_country_code
+  )
+  write_excel_csv(country_data, fpath_out)
 }
