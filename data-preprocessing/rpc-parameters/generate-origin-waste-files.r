@@ -58,11 +58,18 @@ country_codes <- readxl::read_excel(
     `Country Name` = Country
   )
 
+read_trade_data <- local({
+  cache <- NULL
+  function(fpath = "./production_consumption_data_level1_2022-2024.csv", force_read = FALSE) {
+    if (is.null(cache) || force_read) {
+      cache <<- read_csv(fpath, show_col_types = FALSE)
+    }
+    cache
+  }
+})
+
 ## Raw file with trade data: Average across years
-trade_data <- read_csv(
-  "./production_consumption_data_level1_2022-2024.csv",
-  show_col_types = FALSE
-) |>
+trade_data <- read_trade_data() |>
   # Average across years
   summarise(
     Value = mean(primary.equivalents, na.rm = TRUE),
