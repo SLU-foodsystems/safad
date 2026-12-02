@@ -301,7 +301,8 @@ shares_tbl <- trade_data |>
     `Producer Country Code`,
     `Item Code`,
     share
-  )
+  ) |>
+  arrange(`Consumer Country Code`, share)
 
 # Waste factors. If category missing, fall back to "Other".
 waste_fallback <- waste_factors |>
@@ -346,7 +347,7 @@ blue_foods_for_country <- blue_foods |>
   )
 
 # ---- shares: join on FAO item code ----
-out <- base |>
+shares_complete <- base |>
   cross_join(consumer_countries) |>
   left_join(
     waste_factors,
@@ -396,7 +397,7 @@ out <- base |>
   arrange(`Consumer Country Code`, `RPC Code`, `Producer Country Code`)
 
 for (consumer_country_code in consumer_countries$`Consumer Country Code`) {
-  country_data <- out |>
+  country_data <- shares_complete |>
     filter(`Consumer Country Code` == consumer_country_code) |>
     select(-`Consumer Country Code`)
   fpath_out <- sprintf(
