@@ -564,6 +564,23 @@ df_water_emissions <- df_water |>
     ~ if_else(grepl("_gh", `Crop code`), 0, .)
   ))
 
+df_mushroom_water <- df_water |>
+  filter(`Crop code` == "01270") |>
+  left_join(
+    df_water_emissions,
+    by = c("Crop code", "Country code")
+  ) |>
+  transmute(
+    `Country code`,
+    .mushroom_water = Water,
+    .mushroom_CO2_irr = CO2_irr,
+    .mushroom_CH4_irr = CH4_irr,
+    .mushroom_N2O_irr = N2O_irr,
+    .mushroom_CO2e_irr = CO2_irr +
+      CH4_irr * CONFIG$co2e_factors$CH4_f +
+      N2O_irr * CONFIG$co2e_factors$N2O
+  )
+
 # Biogenic CH4 of rice production
 # ----------------------------------------------------------
 # FAOSTAT has data for the annual production quantity (in tonnes rice) and
@@ -1948,6 +1965,40 @@ misc_ing <- read_excel(
   "./5 - Misc ingredients/Misc ingredients.xlsx",
   sheet = "Used in recipes"
 )
+# Ad-hoc replace the water usage to use the better data from water footprints.
+mushroom_sua_codes <- paste0("MI-", 51:59)
+misc_ing <- misc_ing |>
+  left_join(df_mushroom_water, by = "Country code") |>
+  mutate(
+    use_mushroom_water = `SUA code` %in% mushroom_sua_codes &
+      !is.na(.mushroom_water),
+    Water = if_else(use_mushroom_water, .mushroom_water, Water),
+    `Carbon footprint, primary production` =
+      `Carbon footprint, primary production` +
+        if_else(use_mushroom_water, .mushroom_CO2e_irr, 0),
+    `Carbon dioxide, primary production` =
+      `Carbon dioxide, primary production` +
+        if_else(use_mushroom_water, .mushroom_CO2_irr, 0),
+    `Methane, fossil, primary production` =
+      `Methane, fossil, primary production` +
+        if_else(use_mushroom_water, .mushroom_CH4_irr, 0),
+    `Nitrous oxide, primary production` =
+      `Nitrous oxide, primary production` +
+        if_else(use_mushroom_water, .mushroom_N2O_irr, 0),
+    `Energy primary production (CO2e)` =
+      `Energy primary production (CO2e)` +
+        if_else(use_mushroom_water, .mushroom_CO2e_irr, 0),
+    `Energy primary production (CO2)` =
+      `Energy primary production (CO2)` +
+        if_else(use_mushroom_water, .mushroom_CO2_irr, 0),
+    `Energy primary production (CH4, fossil)` =
+      `Energy primary production (CH4, fossil)` +
+        if_else(use_mushroom_water, .mushroom_CH4_irr, 0),
+    `Energy primary production (N2O)` =
+      `Energy primary production (N2O)` +
+        if_else(use_mushroom_water, .mushroom_N2O_irr, 0)
+  ) |>
+  select(-starts_with(".mushroom_"), -use_mushroom_water)
 wild_foods <- read_excel(
   "./6 - Wild foods/Wild foods.xlsx",
   sheet = "Wild foods"
