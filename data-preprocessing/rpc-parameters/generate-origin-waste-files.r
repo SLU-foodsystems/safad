@@ -333,6 +333,7 @@ blue_foods_for_country <- blue_foods |>
         `Consumer Country Name` = `Country name`,
         Waste
       ),
+    # TODO: Edit to Producer
     by = "Consumer Country Name"
   ) |>
   transmute(
@@ -351,6 +352,7 @@ shares_complete <- base |>
   cross_join(consumer_countries) |>
   left_join(
     waste_factors,
+    # TODO: Edit to Producer
     by = c("Category", "Consumer Country Name" = "Country name")
   ) |>
   left_join(waste_fallback, by = "Consumer Country Name") |>
