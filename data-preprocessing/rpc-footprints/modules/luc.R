@@ -18,7 +18,7 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
 
   # Total land-use of agricultural land by country 2001-2024 (FAOSTAT)
   faostat_agr_land_use <- read_csv(
-    "./Env ass data/LUC/faostat-agricultural-land-use.csv",
+    "./Assessment data/LUC/faostat-agricultural-land-use.csv",
     show_col_types = FALSE
   ) |>
     # Select relevant columns, and convert from kha -> ha
@@ -26,7 +26,7 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
 
   # Total land-use of forest land by country 2021 (FAOSTAT)
   faostat_forest_land_use <- read_csv(
-    "./Env ass data/LUC/faostat-forest-land-use.csv",
+    "./Assessment data/LUC/faostat-forest-land-use.csv",
     show_col_types = FALSE
   ) |>
     transmute(`Area Code (ISO3)`, Year, forest_lu_kha = Value) |>
@@ -42,7 +42,7 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
   # precautionary measure.
   AGRI_DEFORESTATION_THRESHOLD <- 0.01 # kha per year
   df_agri_deforestation <- read_csv(
-    "./Env ass data/LUC/unfccc-deforestation-data.csv",
+    "./Assessment data/LUC/unfccc-deforestation-data.csv",
     show_col_types = FALSE
   ) |>
     rename("Country name" = "Party") |>
@@ -69,7 +69,7 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
   # Dataset: Annual commodity-driven deforestation 2001-2024 (area, OWID based
   # on Sims et al. 2025) combined with FAOSTAT above.
   df_LUC_strategy <- read_csv(
-    "./Env ass data/LUC/commodity-driven-deforestation.csv",
+    "./Assessment data/LUC/commodity-driven-deforestation.csv",
     show_col_types = FALSE
   ) |>
     transmute(`Area Code (ISO3)` = Code, Year, `Permanent agriculture`) |>
@@ -99,7 +99,7 @@ calculate_luc <- function(country_name_code_map, gh_crops, df_N) {
 
   # Put everything together
   df_LUC <- read_csv(
-    "./Env ass data/LUC/DeDuCE_LCIs_20_disc.csv",
+    "./Assessment data/LUC/DeDuCE_LCIs_20_disc.csv",
     show_col_types = FALSE
   ) |>
     # Verified: no NA country codes introduced

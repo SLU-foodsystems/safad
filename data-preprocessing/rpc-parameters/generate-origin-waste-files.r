@@ -198,13 +198,13 @@ base <- base |>
 
 # Prepare blue foods
 blue_foods <- read_excel(
-  "../rpc-footprints/3 - Blue foods/Blue food.xlsx",
+  "../rpc-footprints/Other/Blue food.xlsx",
   sheet = "Footprints, results per kg"
 )
 
 # Prepare overrides for novel foods
 novel_foods <- read_excel(
-  "../rpc-footprints/4 - Novel foods/Novel foods.xlsx",
+  "../rpc-footprints/Other/Novel foods.xlsx",
   skip = 4,
   sheet = "Footprints, results per kg"
 ) |>
@@ -230,7 +230,7 @@ novel_foods <- read_excel(
   )
 
 misc_ingredients <- read_excel(
-  "../rpc-footprints/5 - Misc ingredients/Misc ingredients.xlsx",
+  "../rpc-footprints/Other/Misc ingredients.xlsx",
   sheet = "Used in recipes"
 ) |>
   # Remove rows where we already have data, e.g. for mushrooms

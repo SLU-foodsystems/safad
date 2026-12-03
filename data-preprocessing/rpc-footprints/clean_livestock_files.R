@@ -74,7 +74,7 @@ write_sheet_parts <- function(wb, sheet_name, parts) {
   )
 }
 
-output_dir <- "./2 - Livestock"
+output_dir <- "./Livestock"
 input_dir <- path(output_dir, "original-files")
 if (!dir_exists(input_dir)) stop("No directory for input files found.")
 

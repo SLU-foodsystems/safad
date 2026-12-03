@@ -241,7 +241,7 @@ read_livestock_data <- function(file_path, skip_rows = 5) {
 # Main function
 merge_beef <- function() {
   # Read shares
-  shares <- read_excel("./2 - Livestock/Beef shares.xlsx", sheet = "Summary") |>
+  shares <- read_excel("./Livestock/Beef shares.xlsx", sheet = "Summary") |>
     filter(!is.na(`Country`)) |> # Filter out the NA rows at the end (averages row)
     select(
       `Country code`,
@@ -267,10 +267,10 @@ merge_beef <- function() {
     )
 
   # Read all livestock datasets and reorder columns
-  suckler_data <- read_livestock_data("./2 - Livestock/Suckler beef.xlsx")
-  dairy24m_data <- read_livestock_data("./2 - Livestock/Dairy calves 24m.xlsx")
-  dairy9m_data <- read_livestock_data("./2 - Livestock/Dairy calves 9m.xlsx")
-  dairycows_data <- read_livestock_data("./2 - Livestock/Dairy.xlsx")
+  suckler_data <- read_livestock_data("./Livestock/Suckler beef.xlsx")
+  dairy24m_data <- read_livestock_data("./Livestock/Dairy calves 24m.xlsx")
+  dairy9m_data <- read_livestock_data("./Livestock/Dairy calves 9m.xlsx")
+  dairycows_data <- read_livestock_data("./Livestock/Dairy.xlsx")
 
   key_cols <- names(dairycows_data)[1:5]
   footprint_cols <- names(dairycows_data)[6:43]

@@ -201,7 +201,7 @@ country_name_code_map <- read_csv(
 .fao_countries_to_drop <- c("China") # We use 'China, mainland' instead
 
 fao_yields <- read_csv(
-  "./1 - Crops/FAOSTAT_yield.csv",
+  "./Crops/FAOSTAT_yield.csv",
   show_col_types = FALSE
 ) |>
   # Remove any non-yield rows, in case of invalid download
@@ -260,7 +260,7 @@ se_gh_yields <- tribble(
 # Fetched from:
 # https://ec.europa.eu/eurostat/databrowser/view/apro_cpsh1__custom_20725936/default/table
 gh_of_yields <- read_csv(
-  "./1 - Crops/EUROSTAT_gh_yields.csv",
+  "./Crops/EUROSTAT_gh_yields.csv",
   show_col_types = FALSE
 ) |>
   # Drop the "for consumption/production" rows
@@ -385,7 +385,7 @@ df_land_use <- yields |>
 # ==========================================================
 
 df_N <- read_excel(
-  "./1 - Crops/N fertiliser.xlsx",
+  "./Crops/N fertiliser.xlsx",
   sheet = "Data",
   skip = 4
 ) |>
@@ -398,7 +398,7 @@ df_N <- read_excel(
   )
 
 df_P <- read_excel(
-  "./1 - Crops/P fertiliser.xlsx",
+  "./Crops/P fertiliser.xlsx",
   sheet = "Data",
   skip = 4
 ) |>
@@ -411,7 +411,7 @@ df_P <- read_excel(
   )
 
 df_N_contents <- read_excel(
-  "./1 - Crops/N fertiliser.xlsx",
+  "./Crops/N fertiliser.xlsx",
   sheet = "N content",
   skip = 4
 ) |>
@@ -424,7 +424,7 @@ df_N_contents <- read_excel(
 # From: kg active substance per hectare
 # To: g active substance per kg crop
 df_pest <- read_excel(
-  "./1 - Crops/Pesticides.xlsx",
+  "./Crops/Pesticides.xlsx",
   sheet = "Data",
   skip = 4
 ) |>
@@ -448,7 +448,7 @@ df_pest <- read_excel(
 
 # Blue water footprint from irrigation (m3 per kg food product per year)
 df_water <- read_csv(
-  "./Env ass data/Water/national_wf_175_crops_annual_1990_2019.csv",
+  "./Assessment data/Water/national_wf_175_crops_annual_1990_2019.csv",
   skip = 3,
   show_col_types = FALSE
 ) |>
@@ -485,7 +485,7 @@ df_water <- read_csv(
 # Helper for reading excel-files
 read_crop_excel <- function(fname, sheet, skip = 4) {
   readxl::read_excel(
-    paste(c("./1 - Crops/", fname), collapse = ""),
+    paste(c("./Crops/", fname), collapse = ""),
     sheet = sheet,
     skip = skip
   )
@@ -572,7 +572,7 @@ df_water_emissions <- df_water |>
 # thus calculate the kg CH4 / kg rice as TOTAL_EMISSIONS / TOTAL_QUANTITY
 
 df_rice_production_t <- read_csv(
-  "./Env ass data/Rice/FAOSTAT_data_en_3-17-2026 RICE PRODUCTION.csv",
+  "./Assessment data/Rice/FAOSTAT_data_en_3-17-2026 RICE PRODUCTION.csv",
   show_col_types = FALSE
 ) |>
   transmute(
@@ -583,7 +583,7 @@ df_rice_production_t <- read_csv(
   drop_na(qty_t)
 
 df_ch4_rice <- read_csv(
-  "./Env ass data/Rice/FAOSTAT_data_en_3-17-2026 RICE EMISSIONS CH4.csv",
+  "./Assessment data/Rice/FAOSTAT_data_en_3-17-2026 RICE EMISSIONS CH4.csv",
   show_col_types = FALSE
 ) |>
   filter(Item == "Rice") |>
@@ -1158,7 +1158,7 @@ df_GHGs <- df_GHGs_disaggr |>
 # ==========================================================
 
 biodiv_factors <- read_excel(
-  "./Env ass data/Biodiversity/Biodiversity factors.xlsx"
+  "./Assessment data/Biodiversity/Biodiversity factors.xlsx"
 ) |>
   filter(
     habitat == "Cropland_Intense" |
@@ -1441,7 +1441,7 @@ livestock_rows <- map(names(livestock_files), function(file) {
   map(products, function(product) {
     print(paste0(file, " ", product))
 
-    fname <- paste0("./2 - Livestock/", file)
+    fname <- paste0("./Livestock/", file)
     sheet_footprints <- paste0("Footprints, per kg ", product)
     sheet_ghgs <- paste0("GHG det, per kg ", product)
 
@@ -1597,7 +1597,7 @@ merged_data <- bind_rows(merged_data, livestock_rows, beef_data, horse_data)
 ############################ NOVEL FOODS #######################################
 ################################################################################
 
-path_novel <- "./4 - Novel foods/Novel foods.xlsx"
+path_novel <- "./Other/Novel foods.xlsx"
 id_cols <- c("Code", "Name", "Category", "Country_name", "Country_code")
 
 energy_cols <- c(
@@ -1912,15 +1912,15 @@ merged_codes <- inner_join(
 
 # Add the blue food that are already in the correct format
 blue_foods <- read_excel(
-  "./3 - Blue foods/Blue food.xlsx",
+  "./Other/Blue food.xlsx",
   sheet = "Footprints, results per kg"
 )
 misc_ing <- read_excel(
-  "./5 - Misc ingredients/Misc ingredients.xlsx",
+  "./Other/Misc ingredients.xlsx",
   sheet = "Used in recipes"
 )
 wild_foods <- read_excel(
-  "./6 - Wild foods/Wild foods.xlsx",
+  "./Other/Wild foods.xlsx",
   sheet = "Wild foods"
 )
 
@@ -2152,7 +2152,7 @@ feed_data <- merged_data |>
 # Write to file
 write.csv(
   feed_data,
-  file = "./2 - Livestock/Feed Footprints.csv",
+  file = "./Livestock/Feed Footprints.csv",
   row.names = FALSE,
   na = ""
 )

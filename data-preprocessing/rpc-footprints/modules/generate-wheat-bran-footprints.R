@@ -5,8 +5,8 @@ library(tidyr)
 
 generate_wheat_bran_footprints <- function(
   input_dir = "../../src/default-input-files",
-  feed_footprints_file = "./2 - Livestock/Feed Footprints.csv",
-  emission_factors_file = "./1 - Crops/Emission factors.xlsx"
+  feed_footprints_file = "./Livestock/Feed Footprints.csv",
+  emission_factors_file = "./Crops/Emission factors.xlsx"
 ) {
   read_input <- \(file) {
     read_csv(
