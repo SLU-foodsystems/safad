@@ -1594,36 +1594,6 @@ merged_data <- bind_rows(merged_data, livestock_rows, beef_data, horse_data)
 
 
 ################################################################################
-#################### Set some commodities to zero for now ######################
-################################################################################
-
-zero_products <- list(
-  names = c("Honey"),
-  codes = c("02910")
-)
-for (k in seq_along(zero_products$codes)) {
-  ncols <- ncol(merged_data)
-  zero_data <- c(
-    zero_products$codes[[k]],
-    zero_products$names[[k]],
-    "Wild foods",
-    "Rest of World",
-    "RoW",
-    rep("0", ncols - 6),
-    NA_character_ # approximated-flag
-  )
-  zero_row <- as_tibble_row(setNames(as.list(zero_data), names(merged_data))) |>
-    mutate(
-      across(1:5, as.character),
-      across(6:(ncols - 1), as.double),
-      across(all_of(ncols:ncols), as.character) # Flag for direct_values
-    )
-
-  # Store also that in the common dataset
-  merged_data <- bind_rows(merged_data, zero_row)
-}
-
-################################################################################
 ############################ NOVEL FOODS #######################################
 ################################################################################
 
