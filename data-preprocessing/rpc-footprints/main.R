@@ -1964,12 +1964,6 @@ df_mushroom_water <- df_water |>
   transmute(
     `Country code`,
     .mushroom_water = Water,
-    .mushroom_CO2_irr = CO2_irr,
-    .mushroom_CH4_irr = CH4_irr,
-    .mushroom_N2O_irr = N2O_irr,
-    .mushroom_CO2e_irr = CO2_irr +
-      CH4_irr * CONFIG$co2e_factors$CH4_f +
-      N2O_irr * CONFIG$co2e_factors$N2O
   )
 
 mushroom_sua_codes <- paste0("MI-", 51:59)
@@ -1978,31 +1972,7 @@ misc_ing <- misc_ing |>
   mutate(
     use_mushroom_water = `SUA code` %in% mushroom_sua_codes &
       !is.na(.mushroom_water),
-    Water = if_else(use_mushroom_water, .mushroom_water, Water),
-    `Carbon footprint, primary production` =
-      `Carbon footprint, primary production` +
-        if_else(use_mushroom_water, .mushroom_CO2e_irr, 0),
-    `Carbon dioxide, primary production` =
-      `Carbon dioxide, primary production` +
-        if_else(use_mushroom_water, .mushroom_CO2_irr, 0),
-    `Methane, fossil, primary production` =
-      `Methane, fossil, primary production` +
-        if_else(use_mushroom_water, .mushroom_CH4_irr, 0),
-    `Nitrous oxide, primary production` =
-      `Nitrous oxide, primary production` +
-        if_else(use_mushroom_water, .mushroom_N2O_irr, 0),
-    `Energy primary production (CO2e)` =
-      `Energy primary production (CO2e)` +
-        if_else(use_mushroom_water, .mushroom_CO2e_irr, 0),
-    `Energy primary production (CO2)` =
-      `Energy primary production (CO2)` +
-        if_else(use_mushroom_water, .mushroom_CO2_irr, 0),
-    `Energy primary production (CH4, fossil)` =
-      `Energy primary production (CH4, fossil)` +
-        if_else(use_mushroom_water, .mushroom_CH4_irr, 0),
-    `Energy primary production (N2O)` =
-      `Energy primary production (N2O)` +
-        if_else(use_mushroom_water, .mushroom_N2O_irr, 0)
+    Water = if_else(use_mushroom_water, .mushroom_water, Water)
   ) |>
   select(-starts_with(".mushroom_"), -use_mushroom_water)
 
