@@ -16,7 +16,7 @@ p_load(readxl, dplyr, readr, tidyr, tibble, here, fs, purrr)
 setwd(here())
 
 CONFIG <- list(
-  ll_countries = c("DE", "DK", "ES", "FR", "GR", "HU", "IR", "IT", "PL", "SE"),
+  ll_countries = c("DE", "DK", "ES", "FR", "GR", "HU", "IE", "IT", "PL", "SE"),
   # MJ energy per kg diesel
   heating_value_diesel = 35.2,
   # kg Gas -> kg CO2e
