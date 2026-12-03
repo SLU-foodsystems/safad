@@ -118,6 +118,8 @@ function reduceToRpcs(
     transportAmount !== undefined || firstRow?.transportOnNetWeight
       ? "producer"
       : "consumer";
+
+  // TODO: Potentially validate that the preparation process status is the same for all subcomponents, always
   const processContributions = includePreparation
     ? firstRow?.preparationProcessFacets.reduce(
         (contributions, facet) => [
