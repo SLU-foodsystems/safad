@@ -40,7 +40,7 @@ feed_products <- c(
   "01705", # Peas, dry
   "01702", # Broad beans and horse beans, dry
   "01443", # Rape or colza seeds
-  "0141"   # soya beans
+  "0141" # soya beans
 )
 
 # Select the countries for which we need feed data
@@ -59,7 +59,7 @@ feed_countries <- c(
   "PL", # Poland
   "ES", # Spain
   "SE", # Sweden
-  "GB"  # UK
+  "GB" # UK
 )
 
 # Helper logic for resolving refs + adjusting yields
@@ -1831,12 +1831,12 @@ foodex_mappings <- read_excel(
   )
 
 foodex_mappings |>
-  write_excel_csv( "../../src/data/foodex-code-translations.csv", na = "")
+  write_excel_csv("../../src/data/foodex-code-translations.csv", na = "")
 
 foodex2_to_1 <- foodex_mappings |>
   filter(`Short to Long` != 0 | is.na(`Short to Long`)) |>
-  select("FoodEx2 Code", "Long Code", "Long Code Name") 
-  
+  select("FoodEx2 Code", "Long Code", "Long Code Name")
+
 foodex1_to_2 <- foodex_mappings |>
   filter(`Long to Short` != 0 | is.na(`Long to Short`)) |>
   select("FoodEx2 Code", "FoodEx2 Name", "Long Code")
@@ -1936,7 +1936,8 @@ mushroom_sua_codes <- paste0("MI-", 51:59)
 misc_ing <- misc_ing |>
   left_join(df_mushroom_water, by = "Country code") |>
   mutate(
-    use_mushroom_water = `SUA code` %in% mushroom_sua_codes &
+    use_mushroom_water = `SUA code` %in%
+      mushroom_sua_codes &
       !is.na(.mushroom_water),
     Water = if_else(use_mushroom_water, .mushroom_water, Water)
   ) |>
@@ -2024,7 +2025,7 @@ write_excel_csv(
 source("./modules/generate-wheat-bran-footprints.R")
 
 add_wheat_bran <- function(df) {
-  wheat_bran_sua_code = "0111b"
+  wheat_bran_sua_code <- "0111b"
   wheat_bran_process_data <- generate_wheat_bran_footprints() |>
     transmute(
       Code = wheat_bran_sua_code,
