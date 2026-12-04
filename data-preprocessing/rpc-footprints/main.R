@@ -192,6 +192,8 @@ trade_data <- list.files(
     `Country code` = `Producer Country Code`,
   ) |>
   unique() |>
+  # Remove any RoW countries. Since we do not have an "RoW-yield", RoW rows have
+  # no semantic meaning in the trade_data df.
   filter(`Country code` != "RoW") |>
   split_avg_into_gh_crops(gh_crops)
 
