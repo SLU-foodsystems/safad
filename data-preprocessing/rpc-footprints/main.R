@@ -1949,6 +1949,36 @@ merged_codes <- merged_codes |>
   #filter(!(`Long code` %in% wild_foods$`Long code`)) |>
   bind_rows(blue_foods, misc_ing, wild_foods)
 
+# ponytail: zero placeholders until crop-factor coverage is added.
+temp_zero_codes <- c(
+  "A.02.03.011", "A.04.03.008", "A.04.03.009", "A.04.03.010",
+  "A.04.04.007", "A.04.04.013", "A.05.04.011", "A.05.06.013",
+  "A.16.02.004", "A.16.02.022", "A.16.02.028", "A.16.09.003"
+)
+
+missing_zero <- RPC_SUA_codes |>
+  filter(`Long Code` %in% temp_zero_codes) |>
+  anti_join(
+    merged_codes |> distinct(`Long code`),
+    by = c("Long Code" = "Long code")
+  )
+
+zero_rows <- merged_codes[rep(1L, nrow(missing_zero)), ] |>
+  mutate(
+    across(where(is.numeric), ~ 0),
+    `Long code` = missing_zero$`Long Code`,
+    `FoodEx2 code` = missing_zero$`FoodEx2 Code`,
+    `FoodEx2 name` = missing_zero$`FoodEx2 Name`,
+    `SUA code` = missing_zero$Code,
+    `SUA name` = missing_zero$`FoodEx2 Name`,
+    Category = "Crops",
+    `Country name` = "Rest of World",
+    `Country code` = "RoW",
+    `Direct Values (N-P-Diesel)` = NA_character_
+  )
+
+merged_codes <- bind_rows(merged_codes, zero_rows)
+
 ################################################################################
 ############################ ADJUST BIODIVERSITY ###############################
 ################################################################################
