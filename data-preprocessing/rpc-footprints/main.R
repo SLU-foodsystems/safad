@@ -1774,31 +1774,6 @@ novel_foods <- novel_foods |>
 merged_data <- merged_data |>
   bind_rows(novel_foods)
 
-################################################################################
-############################ APPROXIMATIONS ####################################
-################################################################################
-
-# Add rows for products with a replacement footprint SUA code
-footprint_replacements <- read_excel("../codes/rpc-to-sua.xlsx", sheet = "All") |>
-  transmute(
-    replacement_Code = `Replacement Footprint SUA Code`,
-    new_Code = Code,
-    new_Name = `SUA name`
-  ) |>
-  filter(!is.na(replacement_Code), replacement_Code != "") |>
-  distinct()
-
-new_rows <- merged_data |>
-  inner_join(footprint_replacements, by = c("Code" = "replacement_Code")) |>
-  # Relabel donor rows as the target product
-  mutate(
-    Code = new_Code,
-    Name = new_Name
-  ) |>
-  select(-starts_with("new_")) |>
-  anti_join(merged_data, by = c("Code", "Country_code"))
-
-merged_data <- bind_rows(merged_data, new_rows)
 
 ################################################################################
 ############################ ONE ROW FOR EACH FOODEX2 CODE #####################
@@ -1831,6 +1806,7 @@ foodex1_to_2 <- foodex_mappings |>
   select("FoodEx2 Code", "FoodEx2 Name", "Long Code")
 
 RPC_SUA_codes <- read_excel("../codes/rpc-to-sua.xlsx", sheet = "All") |>
+  mutate(Code = coalesce(`Replacement Footprint SUA Code`, Code)) |>
   select("Code", "Long Code") |> # "Code" here refers to SUA Code
   left_join(foodex1_to_2, by = "Long Code")
 
@@ -1935,36 +1911,6 @@ misc_ing <- misc_ing |>
 merged_codes <- merged_codes |>
   #filter(!(`Long code` %in% wild_foods$`Long code`)) |>
   bind_rows(blue_foods, misc_ing, wild_foods)
-
-# ponytail: zero placeholders until crop-factor coverage is added.
-temp_zero_codes <- c(
-  "A.02.03.011", "A.04.03.008", "A.04.03.009", "A.04.03.010",
-  "A.04.04.007", "A.04.04.013", "A.05.04.011", "A.05.06.013",
-  "A.16.02.004", "A.16.02.022", "A.16.02.028", "A.16.09.003"
-)
-
-missing_zero <- RPC_SUA_codes |>
-  filter(`Long Code` %in% temp_zero_codes) |>
-  anti_join(
-    merged_codes |> distinct(`Long code`),
-    by = c("Long Code" = "Long code")
-  )
-
-zero_rows <- merged_codes[rep(1L, nrow(missing_zero)), ] |>
-  mutate(
-    across(where(is.numeric), ~ 0),
-    `Long code` = missing_zero$`Long Code`,
-    `FoodEx2 code` = missing_zero$`FoodEx2 Code`,
-    `FoodEx2 name` = missing_zero$`FoodEx2 Name`,
-    `SUA code` = missing_zero$Code,
-    `SUA name` = missing_zero$`FoodEx2 Name`,
-    Category = "Crops",
-    `Country name` = "Rest of World",
-    `Country code` = "RoW",
-    `Direct Values (N-P-Diesel)` = NA_character_
-  )
-
-merged_codes <- bind_rows(merged_codes, zero_rows)
 
 ################################################################################
 ############################ ADJUST BIODIVERSITY ###############################
