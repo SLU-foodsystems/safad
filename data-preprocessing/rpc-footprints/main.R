@@ -1778,39 +1778,26 @@ merged_data <- merged_data |>
 ############################ APPROXIMATIONS ####################################
 ################################################################################
 
-# Add "small" products that should be approximated with other products
-# First read the list of small products
-small_products_list <- read_excel("RPC Approximations.xlsx") |>
+# Add rows for products with a replacement footprint SUA code
+footprint_replacements <- read_excel("../codes/rpc-to-sua.xlsx", sheet = "All") |>
   transmute(
-    Approx_with,
-    From_country,
-    new_Code = SUA_Code,
-    new_Name = SUA_Item,
-    new_Country_name = Country,
-    new_Country_code = Country_code
-  )
+    replacement_Code = `Replacement Footprint SUA Code`,
+    new_Code = Code,
+    new_Name = `SUA name`
+  ) |>
+  filter(!is.na(replacement_Code), replacement_Code != "") |>
+  distinct()
 
 new_rows <- merged_data |>
-  # keep only rows that are relevant for small_products_list (must match)
-  inner_join(
-    small_products_list,
-    by = c("Name" = "Approx_with", "Country_name" = "From_country")
-  ) |>
-  # replicate your "remove empty rows"
-  filter(!is.na(Code)) |>
-  # overwrite identifiers to create the new product rows
+  inner_join(footprint_replacements, by = c("Code" = "replacement_Code")) |>
+  # Relabel donor rows as the target product
   mutate(
     Code = new_Code,
-    Name = new_Name,
-    Country_name = new_Country_name,
-    Country_code = new_Country_code
+    Name = new_Name
   ) |>
-  # drop join helper columns from small_products_list
   select(-starts_with("new_")) |>
-  # keep only genuinely new rows (avoid re-adding)
   anti_join(merged_data, by = c("Code", "Country_code"))
 
-# append
 merged_data <- bind_rows(merged_data, new_rows)
 
 ################################################################################
