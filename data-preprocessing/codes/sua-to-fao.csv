@@ -11,9 +11,9 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 0115,"Barley, average","Cereals, incl feed",44,Barley
 01701,"Beans, dry",Pulses,176,"Beans, dry"
 01355.01,Blueberries,Berries,552,Blueberries
-01377,"Brazil nuts, in shell",Nuts,221,"Almonds, with shell"
+01377,"Brazil nuts, in shell",Nuts,216,"Brazil nuts, in shell"
 01702,"Broad beans and horse beans, dry","Pulses, incl feed",181,"Broad beans, horse beans, dry"
-01243,"Broad beans and horse beans, green",Vegetables,181,"Broad beans, horse beans, dry"
+01243,"Broad beans and horse beans, green",Vegetables,420,"Broad beans and horse beans, green"
 01192,Buckwheat,Seeds,89,Buckwheat
 01212,Cabbages,Vegetables,358,Cabbages and other brassicas
 01195,Canary seed,Nuts,101,Canary seed
@@ -21,18 +21,18 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 01251,Carrots and turnips,Vegetables,426,Carrots and turnips
 01372,"Cashew nuts, in shell",Nuts,217,"Cashew nuts, with shell"
 01520.01,"Cassava, fresh",Vegetables,125,Cassava
-01213,"Cauliflowers and broccoli, average",Vegetables,568,"Melons, other (inc.cantaloupes)"
-01199.90,Cereals n.e.c.,Cereals,108,"Cereals n.e.c."
+01213,"Cauliflowers and broccoli, average",Vegetables,393,Cauliflowers and broccoli
+01199.90,Cereals n.e.c.,Cereals,103,"Grain, mixed"
 01344.02,Cherries,Berries,531,Cherries
 01373,"Chestnuts, in shell",Nuts,220,Chestnut
 01703,"Chick peas, dry",Pulses,191,Chick peas
 01231,"chillies and peppers, green (capsicum spp. and pimenta spp.)",Spices,401,"Chillies and peppers, green"
-01652,"Chillies and peppers, green (Capsicum spp. and Pimenta spp.), raw",Spices,401,"Chillies and peppers, green"
+01652,"Chillies and peppers, dry (Capsicum spp. and Pimenta spp.), raw",Spices,689,"Chillies and peppers, dry (Capsicum spp., Pimenta spp.), raw"
 01640,Cocoa beans,Stimulants,661,"Cocoa, beans"
 01460,"Coconut, in shell",Nuts,249,Coconuts
 01610,"Coffee, green",Stimulants,656,"Coffee, green"
 01355.02,Cranberries,Berries,554,Cranberries
-01232,"Cucumbers and gherkins, average",Vegetables,397,Cucumbers and gherkins
+01232,"Cucumbers and gherkins, averrage",Vegetables,397,Cucumbers and gherkins
 01351.01,Currants,Berries,550,Currants
 01314,Dates,Fruits,577,Dates
 01599.10,"Edible roots and tubers with high starch or inulin content, n.e.c., fresh",Roots,149,Roots and tubers nes
@@ -128,7 +128,7 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 01324,"Tangerines, mandarins, clementines",Fruits,495,"Tangerines, mandarins, clementines, satsumas"
 01234,"Tomatoes, average",Vegetables,388,Tomatoes
 01191,Triticale,Cereals,97,Triticale
-01929.02,"True hemp, raw or retted",Other,103,"Grain, mixed"
+01929.02,Hempseed,Oil crops,336,Hempseed
 01376,"Walnuts, in shell",Nuts,222,"Walnuts, with shell"
 01221,Watermelons,Fruits,567,Watermelons
 01709.01,Vetches,Other,205,Vetches
