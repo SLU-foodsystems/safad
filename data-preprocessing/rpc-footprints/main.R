@@ -146,6 +146,28 @@ normalise_country_names <- function(df, col) {
     )
 }
 
+read_crop_excel <- function(fname, sheet, skip = 4) {
+  df <- readxl::read_excel(
+    paste(c("./Crops/", fname), collapse = ""),
+    sheet = sheet,
+    skip = skip
+  )
+
+  if ("Crop code" %in% names(df)) {
+    df <- df |>
+      filter(is.na(`Crop code`) | `Crop code` != "01221_gh") |>
+      mutate(
+        Crop = case_when(
+          `Crop code` == "01221_of" ~ "Watermelon",
+          TRUE ~ Crop
+        ),
+        `Crop code` = recode(`Crop code`, "01221_of" = "01221")
+      )
+  }
+
+  df
+}
+
 ################################################################################
 # CREATE BASE DATA FRAMES
 ################################################################################
@@ -384,11 +406,7 @@ df_land_use <- yields |>
 # N and P fertiliser
 # ==========================================================
 
-df_N <- read_excel(
-  "./Crops/N fertiliser.xlsx",
-  sheet = "Data",
-  skip = 4
-) |>
+df_N <- read_crop_excel("N fertiliser.xlsx", sheet = "Data") |>
   resolve_refs_adjust_yield(
     yields = yields,
     yield_strategy = "yield-first",
@@ -397,11 +415,7 @@ df_N <- read_excel(
     approximated_to = "N_approximated"
   )
 
-df_P <- read_excel(
-  "./Crops/P fertiliser.xlsx",
-  sheet = "Data",
-  skip = 4
-) |>
+df_P <- read_crop_excel("P fertiliser.xlsx", sheet = "Data") |>
   resolve_refs_adjust_yield(
     yields = yields,
     yield_strategy = "yield-first",
@@ -410,11 +424,7 @@ df_P <- read_excel(
     approximated_to = "P_approximated"
   )
 
-df_N_contents <- read_excel(
-  "./Crops/N fertiliser.xlsx",
-  sheet = "N content",
-  skip = 4
-) |>
+df_N_contents <- read_crop_excel("N fertiliser.xlsx", sheet = "N content") |>
   drop_na(`N content`)
 
 # ==========================================================
@@ -423,11 +433,7 @@ df_N_contents <- read_excel(
 
 # From: kg active substance per hectare
 # To: g active substance per kg crop
-df_pest <- read_excel(
-  "./Crops/Pesticides.xlsx",
-  sheet = "Data",
-  skip = 4
-) |>
+df_pest <- read_crop_excel("Pesticides.xlsx", sheet = "Data") |>
   resolve_refs_adjust_yield(
     yields,
     yield_strategy = "yield-last",
@@ -481,16 +487,6 @@ df_water <- read_csv(
 # ==========================================================
 # GHGs
 # ==========================================================
-
-# Helper for reading excel-files
-read_crop_excel <- function(fname, sheet, skip = 4) {
-  readxl::read_excel(
-    paste(c("./Crops/", fname), collapse = ""),
-    sheet = sheet,
-    skip = skip
-  )
-}
-
 
 # Emissions factors
 # ----------------------------------------------------------
