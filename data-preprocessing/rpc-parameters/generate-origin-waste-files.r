@@ -118,8 +118,11 @@ MIN_SHARE_THRESHOLD <- 0.01
 
 # Waste factors are keyed by country-name (e.g. "Sweden") and rpc-category
 # We'll join them later on (Country name == consumer_country)
-waste_factors <- read_csv("rpc-waste-factors.csv", show_col_types = FALSE) |>
-  setNames(c("Category", "Country name", "Waste"))
+waste_factors <- read_excel(
+  "rpc-waste-factors.xlsx",
+  sheet = "rpc-waste-factors"
+) |>
+  setNames(c("Category", "Producer Country Name", "Waste"))
 
 misc_waste_factors <- read_csv("misc-waste-factors.csv", show_col_types = FALSE)
 
@@ -320,7 +323,7 @@ shares_tbl <- trade_data |>
 waste_fallback <- waste_factors |>
   filter(Category == "Other") |>
   transmute(
-    `Consumer Country Name` = `Country name`,
+    `Producer Country Name`,
     `Fallback Waste` = Waste
   )
 
@@ -341,12 +344,8 @@ blue_foods_for_country <- blue_foods |>
   left_join(
     waste_factors |>
       filter(Category == "Fish") |>
-      transmute(
-        `Consumer Country Name` = `Country name`,
-        Waste
-      ),
-    # TODO: Edit to Producer
-    by = "Consumer Country Name"
+      select(`Producer Country Name`, Waste),
+    by = c("Country name" = "Producer Country Name")
   ) |>
   transmute(
     `Consumer Country Code`,
@@ -359,39 +358,40 @@ blue_foods_for_country <- blue_foods |>
     `SUA Code` = `SUA code`
   )
 
-# ---- shares: join on FAO item code ----
+# Build complete table with shares across consumption countries
+# =============================================================
 shares_complete <- base |>
   cross_join(consumer_countries) |>
-  left_join(
-    waste_factors,
-    # TODO: Edit to Producer
-    by = c("Category", "Consumer Country Name" = "Country name")
-  ) |>
-  left_join(waste_fallback, by = "Consumer Country Name") |>
-  mutate(Waste = coalesce(Waste, `Fallback Waste`)) |>
-  select(-`Fallback Waste`) |>
   left_join(
     shares_tbl,
     by = c("Consumer Country Code", "Item Code"),
     relationship = "many-to-many"
-  ) |>
-  # Some items will not have had shares. Assign them to RoW with share = 1
-  mutate(
-    `Producer Country Code` = coalesce(`Producer Country Code`, "RoW"),
-    share = coalesce(share, 1),
   ) |>
   # Add in the producer country names
   left_join(
     country_codes,
     by = c("Producer Country Code" = "Country Code")
   ) |>
+  rename("Producer Country Name" = "Country Name") |>
+  # Some items will not have had shares. Assign them to RoW with share = 1
+  mutate(
+    `Producer Country Code` = coalesce(`Producer Country Code`, "RoW"),
+    share = coalesce(share, 1),
+  ) |>
+  # Add waste factors based on production countries
+  left_join(waste_factors, by = c("Category", "Producer Country Name")) |>
+  # Fallback waste where relevant
+  left_join(waste_fallback, by = "Producer Country Name") |>
+  mutate(Waste = coalesce(Waste, `Fallback Waste`)) |>
+  select(-`Fallback Waste`) |>
+  # Select and rename variables
   transmute(
     `Consumer Country Code`,
     `RPC Code`,
     `RPC Name` = `FoodEx2 Name`,
     # If producer country name missing (e.g. RoW), keep code as name fallback
     `Producer Country Name` = coalesce(
-      `Country Name`,
+      `Producer Country Name`,
       `Producer Country Code`
     ),
     `Producer Country Code`,
