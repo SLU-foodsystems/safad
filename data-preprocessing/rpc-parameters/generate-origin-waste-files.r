@@ -65,11 +65,22 @@ read_trade_data <- local({
     force_read = FALSE
   ) {
     if (is.null(cache) || force_read) {
-      cache <<- read_csv(fpath, show_col_types = FALSE)
+      cache <<- read_csv(fpath, show_col_types = FALSE, na = "")
     }
     cache
   }
 })
+
+# We use an older dataset for wild foods with better trade data; newer
+# dataset had, for example, no domestic wild food for Sweden (should be +90%)
+patch_wild_foods <- function(trade_df, fpath = "./wild-foods-trade-data.csv") {
+  wf_td <- read_csv(fpath, na = "", show_col_types = FALSE)
+  wf_codes <- wf_td |> distinct(`Item Code`) |> pull()
+
+  trade_df |>
+    filter(!(`Item Code` %in% wf_codes)) |>
+    bind_rows(wf_td)
+}
 
 ## Raw file with trade data: Average across years
 trade_data <- read_trade_data() |>
@@ -86,6 +97,7 @@ trade_data <- read_trade_data() |>
     "Consumer Country Code" = "Country Code"
   ) |>
   left_join(country_codes, by = c("Producer.Country" = "Country FAO Code")) |>
+  filter(`Consumer Country Code` %in% ll_countries$`Country code`) |>
   transmute(
     `Consumer Country Code`,
     `Consumer Country Name`,
@@ -95,7 +107,7 @@ trade_data <- read_trade_data() |>
     `Item Name` = Item,
     Value
   ) |>
-  filter(`Consumer Country Code` %in% ll_countries$`Country code`)
+  patch_wild_foods()
 
 
 # ==============================================================================
