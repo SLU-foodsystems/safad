@@ -879,10 +879,7 @@ df_gh_emissions <- df_gh_emissions_per_ha |>
 # Per-country emission Factors
 # ----------------------------------------------------------
 
-# The emissions factors for the N fertiliser is on a different format than the
-# other sheets, where we need to calculate the weighted sum across different
-# fertilies-categories based on their share of usage.
-df_N_fert_emission_factors <- read_crop_excel(
+df_N_fert_norm <- read_crop_excel(
   "Emission factors.xlsx",
   sheet = "EF_N_fert",
   skip = 0
@@ -890,7 +887,12 @@ df_N_fert_emission_factors <- read_crop_excel(
   normalise_country_names(Country) |>
   left_join(country_name_code_map, by = c("Country" = "Country name")) |>
   # Drop remaining na-country codes that we do not use. (e.g. "Others Oceania")
-  filter(!is.na(`Country code`)) |>
+  filter(!is.na(`Country code`))
+
+# The emissions factors for the N fertiliser is on a different format than the
+# other sheets, where we need to calculate the weighted sum across different
+# fertilies-categories based on their share of usage.
+df_N_fert_emission_factors <- df_N_fert_norm |>
   # Drop all rows that lack data.
   filter(!is.na(EF_Nfert_CO2) & !is.na(EF_Nfert_N2O)) |>
   # Combine the different sources of N-fert. emission factors as a weighted sum
@@ -906,16 +908,8 @@ df_N_fert_emission_factors <- read_crop_excel(
     .groups = "drop"
   )
 
-df_NH3_emission_factors <- read_crop_excel(
-  "Emission factors.xlsx",
-  sheet = "EF_N_fert",
-  skip = 0
-) |>
-  normalise_country_names(Country) |>
-  left_join(country_name_code_map, by = c("Country" = "Country name")) |>
-  # Drop remaining na-country codes that we do not use. (e.g. "Others Oceania")
-  filter(!is.na(`Country code`)) |>
-  # Combine the different sources of N-fert. emission factors as a weighted sum
+df_NH3_emission_factors <- df_N_fert_norm |>
+  # Combine the different sources of N fert emission factors as a weighted sum
   summarise(
     EF_NH3 = sum(`Share of fertiliser product` * EF_NH3, na.rm = TRUE),
     .by = `Country code`
@@ -1555,7 +1549,7 @@ livestock_rows <- map(names(livestock_files), function(file) {
     )
 
     # Store everything in one dataset
-    return(livestock_data_all)
+    livestock_data_all
   }) |>
     bind_rows()
 }) |>
@@ -1794,18 +1788,20 @@ foodex_mappings <- read_excel(
     "Long Code Name"
   )
 
+# Output as csv for use in the front-end.
 foodex_mappings |>
   write_excel_csv("../../src/data/foodex-code-translations.csv", na = "")
 
-foodex2_to_1 <- foodex_mappings |>
-  filter(`Short to Long` != 0 | is.na(`Short to Long`)) |>
-  select("FoodEx2 Code", "Long Code", "Long Code Name")
-
+# Canonical mappings
 foodex1_to_2 <- foodex_mappings |>
   filter(`Long to Short` != 0 | is.na(`Long to Short`)) |>
   select("FoodEx2 Code", "FoodEx2 Name", "Long Code")
 
 RPC_SUA_codes <- read_excel("../codes/rpc-to-sua.xlsx", sheet = "All") |>
+  # We have 'replacement' codes for food raw commodities where we do not have
+  # explicit data and instead approximate it the footprint. This lets us
+  # approximate a crop's import data and footprint data differently, to use the
+  # best data we have available.
   mutate(Code = coalesce(`Replacement Footprint SUA Code`, Code)) |>
   select("Code", "Long Code") |> # "Code" here refers to SUA Code
   left_join(foodex1_to_2, by = "Long Code")
