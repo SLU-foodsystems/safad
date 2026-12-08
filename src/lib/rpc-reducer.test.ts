@@ -135,16 +135,7 @@ describe("RPC reducer", () => {
   test("Treats all preparation processes as consumer-country processes", () => {
     const recipes: PartialFoodsRecipe = {
       "A.01.food": [
-        [
-          "A.01.ingredient",
-          [],
-          0.4,
-          1,
-          ["F28.FOOD_PREP"],
-          1,
-          true,
-          true,
-        ],
+        ["A.01.ingredient", [], 0.4, 1, ["F28.FOOD_PREP"], 1, true, true],
         ["raw", [], 0.6, 1, ["F28.FOOD_PREP"], 1, false, false],
       ],
       "A.01.ingredient": [
@@ -152,11 +143,7 @@ describe("RPC reducer", () => {
       ],
     };
 
-    const [, processLocations] = reduceDiet(
-      [["A.01.food", 1000]],
-      recipes,
-      {}
-    );
+    const [, processLocations] = reduceDiet([["A.01.food", 1000]], recipes, {});
 
     expect(processLocations).toEqual({
       "ingredient raw": {
@@ -526,6 +513,63 @@ describe("RPC reducer", () => {
       expect(transportAmount).toEqual({ "A.01.example": 5000 });
     });
 
+    test("Scales transport amount across downstream ingredient branches", () => {
+      const recipes: PartialFoodsRecipe = {
+        product: [["blend", [], 1, 2, [], 0, false, true]],
+        blend: [
+          ["oil", [], 0.4, 1, [], 0, false, false],
+          ["grain", [], 0.6, 1, [], 0, false, false],
+        ],
+      };
+
+      const [rpcs, , , transportAmounts] = reduceDiet(
+        [["product", 1000]],
+        recipes,
+        {}
+      );
+
+      expect(rpcs).toEqual([
+        ["oil", 800],
+        ["grain", 1200],
+      ]);
+      expect(transportAmounts).toEqual({ oil: 400, grain: 600 });
+    });
+
+    test("Adds scaled transport amounts when branches converge on one RPC", () => {
+      const recipes: PartialFoodsRecipe = {
+        product: [["blend", [], 1, 1, [], 0, false, true]],
+        blend: [
+          ["raw", [], 0.4, 1, [], 0, false, false],
+          ["raw", [], 0.6, 1, [], 0, false, false],
+        ],
+      };
+
+      const [rpcs, , , transportAmounts] = reduceDiet(
+        [["product", 1000]],
+        recipes,
+        {}
+      );
+
+      expect(rpcs).toEqual([["raw", 1000]]);
+      expect(transportAmounts).toEqual({ raw: 1000 });
+    });
+
+    test("Scales inherited transport amount on self-references", () => {
+      const recipes: PartialFoodsRecipe = {
+        product: [["compound", [], 1, 1, [], 0, false, true]],
+        compound: [["compound", [], 0.5, 1, [], 0, false, false]],
+      };
+
+      const [rpcs, , , transportAmounts] = reduceDiet(
+        [["product", 1000]],
+        recipes,
+        {}
+      );
+
+      expect(rpcs).toEqual([["compound", 500]]);
+      expect(transportAmounts).toEqual({ compound: 500 });
+    });
+
     test("A gross-weight-only branch transports the terminal amount", () => {
       const recipes: PartialFoodsRecipe = {
         "A.01.example": [
@@ -628,8 +672,8 @@ describe("RPC reducer", () => {
 
         expect(rpcs).toEqual([["A.01.qux", 3300]]);
 
-        // The amount from yields is 3300, but only the first row amount moves.
-        expect(transportAmount).toEqual({ "A.01.qux": 1000 });
+        // The carried amount is split by each downstream row's ratio.
+        expect(transportAmount).toEqual({ "A.01.qux": 500 });
       });
     });
 
@@ -696,7 +740,7 @@ describe("RPC reducer", () => {
           {}
         );
 
-        expect(transportAmount).toEqual({ "A.16.bar": 4 });
+        expect(transportAmount).toEqual({ "A.16.bar": 2 });
       });
 
       test("Case D: Ratio but yield is 1, one step", () => {

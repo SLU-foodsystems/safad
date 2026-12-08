@@ -197,7 +197,10 @@ function reduceToRpcs(
         transportOnNetWeight,
         includeComponentPreparation,
       }): Diet => {
+        // Scale amounts according to ratio
         const netAmount = yieldFactor * ratio * amount;
+        const scaledTransportAmount =
+          transportAmount === undefined ? undefined : transportAmount * ratio;
 
         // Net 1 transport uses the row amount before yield or allocation.
         const preProcessAmount = ratio * amount;
@@ -224,9 +227,13 @@ function reduceToRpcs(
           ],
           branchProcessContributions
         );
+
         const isSelfReference = subcomponentCode === componentCode;
         if (isSelfReference) {
-          recordTransportAmount(subcomponentCode, transportAmount ?? netAmount);
+          recordTransportAmount(
+            subcomponentCode,
+            scaledTransportAmount ?? netAmount
+          );
           nextProcessContributions.forEach((contribution) =>
             recordProcessLocationContribution(
               subcomponentCode,
@@ -246,7 +253,7 @@ function reduceToRpcs(
         }
 
         const nextTransportAmount =
-          transportAmount ??
+          scaledTransportAmount ??
           (transportOnNetWeight ? preProcessAmount : undefined);
 
         // Recurse!
