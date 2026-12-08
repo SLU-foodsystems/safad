@@ -83,7 +83,7 @@ export const computeProcessImpacts = (
     Object.fromEntries(
       Object.entries(processAmounts)
         // TODO: We could/should warn when processId is _not_ in processAmounts,
-        // as that may indicate a malformatted/invalid/unexpected process, which
+        // as that may indicate a malformatted/invalid/unexpected facet, which
         // can be difficult to debug / detect.
         .filter(([processId]) => processFactors[processId] !== undefined)
         .map(([processId, amountGram]) => [
