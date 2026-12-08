@@ -5,6 +5,12 @@
 
 import { getRpcCodeLevel, getRpcCodeSubset } from "@/lib/utils";
 
+/**
+ * Check numeric equality with a tolerance
+ */
+const isAlmostEqual = (x: number, y: number, tol = 1e-5) =>
+  x === y || Math.abs(x - y) < tol;
+
 function recordPackaging(
   diet: Diet,
   packagingCodes: Record<string, string>
@@ -63,6 +69,35 @@ function aggregateDuplicateRpcs(rpcs: Diet) {
 }
 
 /**
+ * Checks for inconsistencies in the preparation processes across subcomponent
+ * rows — they should have the same data.
+ */
+function inconsistentPreparationProcesses(
+  subcomponents: FoodsRecipeEntry
+): string[] {
+  if (subcomponents.length < 2) return [];
+
+  const first = subcomponents[0];
+  const prepProcesses = new Set(first.preparationProcessFacets);
+
+  // Return any errornous codes so that we can identify where the issue happens
+  return subcomponents
+    .slice(1)
+    .filter(
+      (row) =>
+        row.preparationProcessFacets.length != prepProcesses.size ||
+        !row.preparationProcessFacets.every((facet) =>
+          prepProcesses.has(facet)
+        ) ||
+        !isAlmostEqual(
+          row.preparationReverseYield,
+          first.preparationReverseYield
+        )
+    )
+    .map((row) => row.rpcCode);
+}
+
+/**
  * Recursive function to reduce one RPC (derivative) to a list of the RPC
  * sub-components that constitute it, respecting the amount, yield, and waste.
  * Ensures each RPC only occures once.
@@ -96,6 +131,12 @@ function reduceToRpcs(
     facet: string;
     amount: number;
   }[] = [],
+
+  // True in the vast majority of cases. It is specifically for some dairy
+  // products that we need to disable this, as the energy accounted for in the
+  // 'cheesemaking' process energy factors already includes the e.g.
+  // pasturisation of the milk. If we would include the prep. process on milk,
+  // we would double-count energy usage.
   includePreparation = true
 ): Diet {
   const subcomponents = recipes[componentCode];
@@ -113,27 +154,38 @@ function reduceToRpcs(
     return [[componentCode, amount]];
   }
 
-  const firstRow = subcomponents[0];
-  const preparationLocation: ProcessLocation =
-    transportAmount !== undefined || firstRow?.transportOnNetWeight
-      ? "producer"
-      : "consumer";
+  const inconsistentPPRows = inconsistentPreparationProcesses(subcomponents);
+  if (inconsistentPPRows.length > 0) {
+    throw new Error(
+      `Inconsistent preparation processes for rows ${componentCode} -> ` +
+        `{${inconsistentPPRows.join(", ")}}`
+    );
+  }
 
-  // TODO: Potentially validate that the preparation process status is the same for all subcomponents, always
-  const processContributions = includePreparation
-    ? firstRow?.preparationProcessFacets.reduce(
-        (contributions, facet) => [
-          ...contributions,
-          {
-            location: preparationLocation,
-            code: getRpcCodeSubset(componentCode, 1, true),
-            facet,
-            amount: amount * firstRow.preparationReverseYield,
-          },
-        ],
-        pendingProcessContributions
-      ) || pendingProcessContributions
-    : pendingProcessContributions;
+  // Preparation processes are assumed to always take place in the consumer
+  // country. Alternative approaches would have been to have two separate flags
+  // for net transport: one for ingredient-level processes and one preparation
+  // (whole-of-food) processes, or to assume 'producer' when all ingredients
+  // have a 1.
+  const preparationLocation: ProcessLocation = "consumer";
+  // Use subcomponents[0] as we've already verified that all rows are the same.
+  // NOTE: includePreparation is inhereted by the parent item, and only relevant
+  // for recursive calls.
+  const processContributions =
+    includePreparation && subcomponents.length > 0
+      ? subcomponents[0].preparationProcessFacets.reduce(
+          (contributions, facet) => [
+            ...contributions,
+            {
+              location: preparationLocation,
+              code: getRpcCodeSubset(componentCode, 1, true),
+              facet,
+              amount: amount * subcomponents[0].preparationReverseYield,
+            },
+          ],
+          pendingProcessContributions
+        )
+      : pendingProcessContributions;
 
   return subcomponents
     .map(
@@ -153,6 +205,7 @@ function reduceToRpcs(
           transportAmount !== undefined || transportOnNetWeight
             ? "producer"
             : "consumer";
+
         const branchProcessContributions = processContributions.map(
           (contribution) => ({
             ...contribution,
