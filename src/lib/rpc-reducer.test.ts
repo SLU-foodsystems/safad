@@ -132,6 +132,53 @@ describe("RPC reducer", () => {
     });
   });
 
+  test("Treats all preparation processes as consumer-country processes", () => {
+    const recipes: PartialFoodsRecipe = {
+      "A.01.food": [
+        [
+          "A.01.ingredient",
+          [],
+          0.4,
+          1,
+          ["F28.FOOD_PREP"],
+          1,
+          true,
+          true,
+        ],
+        ["raw", [], 0.6, 1, ["F28.FOOD_PREP"], 1, false, false],
+      ],
+      "A.01.ingredient": [
+        ["ingredient raw", [], 1, 1, ["F28.INGREDIENT_PREP"], 1, true, true],
+      ],
+    };
+
+    const [, processLocations] = reduceDiet(
+      [["A.01.food", 1000]],
+      recipes,
+      {}
+    );
+
+    expect(processLocations).toEqual({
+      "ingredient raw": {
+        consumer: {
+          "A.01": {
+            "F28.FOOD_PREP": 400,
+            "F28.INGREDIENT_PREP": 400,
+          },
+        },
+        producer: {},
+      },
+      raw: {
+        consumer: {
+          "A.01": {
+            "F28.FOOD_PREP": 600,
+          },
+        },
+        producer: {},
+      },
+    });
+  });
+
   test("Facet amounts based on output", () => {
     const recipes: PartialFoodsRecipe = {
       // Couscous to Wheat Semolina

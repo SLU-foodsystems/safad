@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import * as Parsers from "./input-files-parsers";
 import { parseCsvFile } from "./utils";
 
@@ -47,6 +47,40 @@ describe("default-input-files.ts", () => {
   test("parseFootprintsRpcs", () =>
     Parsers.parseFootprintsRpcs(footprintsRpcsCsv));
   test("parseFoodsRecipes", () => Parsers.parseFoodsRecipes(foodsRecipesCsv));
+  test("parseFoodsRecipes deduplicates process codes", () => {
+    const csv = [
+      Array.from({ length: 17 }, (_, index) => `column${index}`).join(","),
+      [
+        "A.01.02.001",
+        "",
+        "",
+        "A.01.02.001",
+        "",
+        "",
+        "F28.A0C03$F28.A0C03",
+        "",
+        "100",
+        "1",
+        "1",
+        "1",
+        "F28.A0C03$F28.A0C03",
+        "",
+        "1",
+        "1",
+        "0",
+      ].join(","),
+    ].join("\n");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const recipes = Parsers.parseFoodsRecipes(csv);
+
+    expect(recipes["A.01.02.001"]?.[0]).toMatchObject({
+      processFacets: ["F28.A0C03"],
+      preparationProcessFacets: ["F28.A0C03"],
+    });
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
   test("parseFoodsRecipes reads transport weight flag", () => {
     const recipes = Parsers.parseFoodsRecipes(foodsRecipesCsv);
 

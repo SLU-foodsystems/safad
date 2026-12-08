@@ -530,6 +530,20 @@ export function parseRpcOriginWaste(csvString: string, delimiter = ",") {
   );
 }
 
+function deduplicateProcesses(
+  processes: string[],
+  recipeCode: string,
+  field: string
+) {
+  const uniqueProcesses = [...new Set(processes)];
+  if (uniqueProcesses.length !== processes.length) {
+    console.warn(
+      `Duplicate process codes in ${field} for recipe ${recipeCode}; duplicates removed.`
+    );
+  }
+  return uniqueProcesses;
+}
+
 export function parseFoodsRecipes(recipesCsvStr: string, delimiter = ",") {
   function removeCorruptValues(obj: FoodsRecipes) {
     Object.entries(obj).forEach(([id, _values]) => {
@@ -618,12 +632,21 @@ export function parseFoodsRecipes(recipesCsvStr: string, delimiter = ",") {
         .split("$")
         .filter((f) => f.startsWith("F28.") && f !== PROCESS_UNSPECIFIED);
 
-      const preparationProcesses = preparationCode
-        ? preparationCode.split("$").filter((f) => f.startsWith("F28."))
-        : [];
+      const uniqueProcesses = deduplicateProcesses(
+        processes,
+        code!,
+        "processes"
+      );
+      const preparationProcesses = deduplicateProcesses(
+        preparationCode
+          ? preparationCode.split("$").filter((f) => f.startsWith("F28."))
+          : [],
+        code!,
+        "preparation processes"
+      );
       const entry: FoodsRecipeElement = {
         rpcCode: component!,
-        processFacets: processes,
+        processFacets: uniqueProcesses,
         share,
         reverseYield: netYieldFactor || 1,
         preparationProcessFacets: preparationProcesses,
