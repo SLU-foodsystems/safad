@@ -8,12 +8,12 @@ export interface UrlState {
 }
 
 /**
- * Parse the app's state (country, selected foods) out of a URL hash.
+ * Parse the app's state (country, selected foods) out of a URL query string.
  * Unknown or invalid values are omitted, rather than replaced by a default,
  * so the caller can fall back to its own default with `??`.
  */
-export function parseUrlState(hash: string): Partial<UrlState> {
-  const params = new URLSearchParams(hash.replace(/^#/, ""));
+export function parseUrlState(query: string): Partial<UrlState> {
+  const params = new URLSearchParams(query.replace(/^\?/, ""));
   const state: Partial<UrlState> = {};
 
   const country = params.get("country")?.toUpperCase();
@@ -23,7 +23,14 @@ export function parseUrlState(hash: string): Partial<UrlState> {
 
   const foodsParam = params.get("foods");
   if (foodsParam !== null) {
-    const foods = [...new Set(foodsParam.split(",").map((code) => code.trim()).filter(Boolean))];
+    const foods = [
+      ...new Set(
+        foodsParam
+          .split(",")
+          .map((code) => code.trim())
+          .filter(Boolean)
+      ),
+    ];
     state.foods = foods.slice(0, MAX_SELECTED_FOODS);
   }
 
@@ -31,7 +38,7 @@ export function parseUrlState(hash: string): Partial<UrlState> {
 }
 
 /**
- * Serialize the app's state into a URL hash (without the leading "#").
+ * Serialize the app's state into a URL query string (without the leading "?").
  * Commas in the foods list are kept literal, rather than percent-encoded,
  * to keep the URL readable.
  */
@@ -43,20 +50,29 @@ export function serializeUrlState(state: UrlState): string {
 }
 
 /**
- * Read the current state from `window.location.hash`.
+ * Read the current state from `window.location.search`.
  */
 export function readUrlState(): Partial<UrlState> {
-  return parseUrlState(window.location.hash);
+  return parseUrlState(window.location.search);
 }
 
 /**
- * Keep `window.location.hash` in sync with the given country/foods refs,
+ * Keep the URL query string in sync with the given country/foods refs,
  * using `history.replaceState` so no new browser-history entries are
  * created.
  */
 export function useUrlState(country: Ref<string>, foods: Ref<string[]>) {
   watch([country, foods], ([newCountry, newFoods]) => {
-    const hash = serializeUrlState({ country: newCountry, foods: newFoods });
-    history.replaceState(null, "", "#" + hash);
+    const url = new URL(window.location.href);
+    const stateParams = new URLSearchParams(
+      serializeUrlState({ country: newCountry, foods: newFoods })
+    );
+    stateParams.forEach((value, key) => url.searchParams.set(key, value));
+    const query = url.searchParams.toString().replace(/%2C/g, ",");
+    history.replaceState(
+      null,
+      "",
+      `${url.pathname}${query ? `?${query}` : ""}${url.hash}`
+    );
   });
 }
