@@ -1,7 +1,6 @@
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted } from "vue";
+import { ref, watch, computed } from "vue";
 
-import * as DefaultInputFiles from "@/lib/default-input-files";
 import MetaFile from "@/lib/MetaFile";
 import ResultsEngine from "@/lib/ResultsEngine";
 
@@ -11,7 +10,6 @@ import {
   DEFAULT_FOOD_CODES,
   SAFAD_FILE_NAMES,
 } from "@/lib/constants";
-import { resetFile } from "@/lib/file-interface-utils";
 import { readUrlState, useUrlState } from "@/lib/use-url-state";
 import { downloadAsCsv, downloadAsXlsx } from "@/lib/io";
 import { debounce, padLeft, stringifyCsvData } from "@/lib/utils";
@@ -37,18 +35,15 @@ import ImpactsPerRpcCategoryChart from "@/components/ImpactsPerCategoryCharts/Im
 import ImpactsPerFoodCategoryChart from "@/components/ImpactsPerCategoryCharts/ImpactsPerFoodCategoryChart.vue";
 
 import setupCharts from "./charts";
-import initFileInterfaces from "./init-file-interfaces";
 import readableDietName from "./readable-diet-name";
+import useSafadFiles from "./use-safad-files";
 import { extractRpcNamesFromRecipe } from "@/lib/efsa-names";
-import {
-  CsvValidationError,
-  CsvValidationErrorType,
-} from "@/lib/input-files-parsers";
 import {
   DIET_RESULTS_HEADER,
   computeDietFootprints,
 } from "@/lib/diet-output-generator";
 import DietAmountsChart from "../DietAmountsChart.vue";
+import SourcesSection from "./SourcesSection.vue";
 
 const APP_VERSION = __APP_VERSION__;
 
@@ -57,7 +52,6 @@ const RE = new ResultsEngine();
 const urlState = readUrlState();
 
 const countryCode = ref(urlState.country ?? DEFAULT_COUNTRY);
-const isLoading = ref(false);
 
 const {
   diet,
@@ -67,14 +61,15 @@ const {
   foodsRecipesFile,
   rpcOriginWasteFile,
   processesEnergyDemandsFile,
-  preparationProcessesFile,
   packagingCodesFile,
   wasteRetailAndConsumerFile,
   emissionsFactorsEnergyFile,
   emissionsFactorsPackagingFile,
   emissionsFactorsTransportFile,
   sfaRecipesFile,
-} = initFileInterfaces(RE);
+  isLoading,
+  isInitialized,
+} = useSafadFiles(RE, countryCode);
 
 const missingDietPoland = computed(
   () => dietFile.value.state === "default" && countryCode.value === "PL"
@@ -86,6 +81,7 @@ const dietName = computed(() =>
     ? `Custom diet, ${dietFile.value.name}`
     : defaultDietName.value
 );
+const showSfaButtons = computed(() => countryCode.value == "SE");
 
 /**
  * Helper for getting a map matching codes to food names of recipes
@@ -226,7 +222,6 @@ const metaFileHandler = new MetaFile({
   foodsRecipesFile: foodsRecipesFile.value,
   rpcOriginWasteFile: rpcOriginWasteFile.value,
   processesEnergyDemandsFile: processesEnergyDemandsFile.value,
-  preparationProcessesFile: preparationProcessesFile.value,
   packagingCodesFile: packagingCodesFile.value,
   wasteRetailAndConsumerFile: wasteRetailAndConsumerFile.value,
   footprintsRpcsFile: footprintsRpcsFile.value,
@@ -256,7 +251,6 @@ const downloadZip = async () => {
     emissionsFactorsTransportFile.value,
     foodsRecipesFile.value,
     footprintsRpcsFile.value,
-    preparationProcessesFile.value,
     processesEnergyDemandsFile.value,
     rpcOriginWasteFile.value,
     sfaRecipesFile.value,
@@ -304,7 +298,7 @@ const downloadZip = async () => {
     detailedDietImpactsCsv
   );
 
-  await Promise.allSettled(addFilePromises);
+  await Promise.all(addFilePromises);
 
   const content = await zip.generateAsync({ type: "blob" });
   const d = new Date();
@@ -327,51 +321,7 @@ const {
 
 useUrlState(countryCode, selectedFoodCodes);
 
-/**
- * Whenever the countryCode dropdown is changed, we need to
- * - Update the ResultsEngine
- * - Re-load all country-dependant files
- */
-watch(countryCode, async () => {
-  RE.setCountryCode(countryCode.value);
-
-  const promises = [];
-
-  isLoading.value = true;
-  if (rpcOriginWasteFile.value?.state === "default") {
-    promises.push(resetFile(countryCode.value, rpcOriginWasteFile.value));
-  }
-  if (wasteRetailAndConsumerFile.value?.state === "default") {
-    promises.push(
-      resetFile(countryCode.value, wasteRetailAndConsumerFile.value)
-    );
-  }
-  if (dietFile.value?.state === "default") {
-    const p = resetFile(countryCode.value, dietFile.value).catch((err) => {
-      const fileIsEmpty =
-        err instanceof CsvValidationError &&
-        err.type === CsvValidationErrorType.Empty;
-      const isPolandDiet = countryCode.value === "PL";
-
-      if (fileIsEmpty && isPolandDiet) {
-        diet.value = [];
-      } else {
-        throw err;
-      }
-    });
-
-    promises.push(p);
-  }
-
-  await Promise.all(promises);
-
-  updateChartData();
-
-  isLoading.value = false;
-});
-
 const debouncedUpdateCharts = debounce(updateChartData, 200);
-let isMounted = false;
 // Update chartdata whenever any of the files are changed
 watch(
   [
@@ -381,7 +331,6 @@ watch(
     foodsRecipesFile.value,
     rpcOriginWasteFile.value,
     processesEnergyDemandsFile.value,
-    preparationProcessesFile.value,
     packagingCodesFile.value,
     wasteRetailAndConsumerFile.value,
     emissionsFactorsEnergyFile.value,
@@ -389,36 +338,12 @@ watch(
     emissionsFactorsTransportFile.value,
   ],
   () => {
-    if (isMounted) debouncedUpdateCharts();
+    if (isInitialized.value) debouncedUpdateCharts();
   }
 );
 
-onMounted(async () => {
-  isLoading.value = true;
-
-  const setupDefaultDiet =
-    countryCode.value === "PL"
-      ? Promise.resolve(dietFile.value.setter([]))
-      : dietFile.value.getDefault(countryCode.value).then((diet: string) => {
-          dietFile.value?.setter(dietFile.value.parser(diet));
-        });
-
-  const tasks: Promise<any>[] = [
-    DefaultInputFiles.configureResultsEngine(RE, countryCode.value),
-    // SFA Recipes and the Diet needs to be set to initial value, as not handled
-    // by the configureResultsEngine utility.
-    sfaRecipesFile.value.getDefault(countryCode.value).then((data: string) => {
-      sfaRecipesFile.value.setter(sfaRecipesFile.value.parser(data));
-    }),
-    setupDefaultDiet,
-  ];
-
-  await Promise.all(tasks);
-
-  updateChartData();
-
-  isLoading.value = false;
-  isMounted = true;
+watch([isInitialized, isLoading], ([initialized, loading]) => {
+  if (initialized && !loading) updateChartData();
 });
 </script>
 
@@ -490,21 +415,30 @@ onMounted(async () => {
     <div class="email-prompt">
       <div>
         <p>
-          <strong>Are you using SAFAD?</strong>
+          <strong>Version 2.0 released!</strong>
         </p>
         <p>
-          We are preparing for the release of version 2.0, with updates to the
-          environmental data and increased transparency. Register your email if
-          you wish to be notified of the release and of future updates.
+          We have revised SAFAD with updates to the underlying data and
+          adjustments to the methods. You can
+          <a
+            href="https://github.com/SLU-foodsystems/safad/blob/main/CHANGELOG.md"
+            target="_blank"
+            rel="nofollow noopener"
+            >read more about the changes</a
+          >
+          or <a href="https://v1.safad.se">use the old version</a>.
         </p>
       </div>
-      <a
-        class="button button--accent"
-        target="_blank"
-        rel="nofollow"
-        href="https://forms.cloud.microsoft/e/s6Ygp7TF0z"
-        >Register your email address</a
-      >
+      <div>
+        <p><strong>Want to be notified about future updates?</strong></p>
+        <a
+          class="button button--accent"
+          target="_blank"
+          rel="nofollow"
+          href="https://forms.cloud.microsoft/e/s6Ygp7TF0z"
+          >Register your email address</a
+        >
+      </div>
     </div>
     <div class="info-bar">
       <div class="page-wrap">
@@ -524,7 +458,11 @@ onMounted(async () => {
             <label class="cluster">
               <span>Selected country:</span>
               <select v-model="countryCode">
-                <option v-for="(name, code) in COUNTRIES" :key="code" :value="code">
+                <option
+                  v-for="(name, code) in COUNTRIES"
+                  :key="code"
+                  :value="code"
+                >
                   {{ name }}
                 </option>
               </select>
@@ -572,6 +510,7 @@ onMounted(async () => {
                   Download for {{ isCustomDiet ? "uploaded" : "EFSA" }} recipes
                 </button>
                 <button
+                  v-if="showSfaButtons"
                   class="button button--slim"
                   @click="() => downloadFootprintsOfSfaRecipes('csv')"
                   title="Download footprints of foods as defined by the Swedish Food Authority's recipes, as a csv file."
@@ -596,6 +535,7 @@ onMounted(async () => {
                   Download for {{ isCustomDiet ? "uploaded" : "EFSA" }} recipes
                 </LoadingButton>
                 <LoadingButton
+                  v-if="showSfaButtons"
                   class="button button--slim"
                   :click-handler="() => downloadFootprintsOfSfaRecipes('xlsx')"
                   title="Download footprints of foods as defined by the Swedish Food Authority's recipes, as an excel file."
@@ -820,11 +760,6 @@ onMounted(async () => {
         />
 
         <FileSelector
-          file-label="Preparation Processes"
-          :country-code="countryCode"
-          :file-interface="preparationProcessesFile"
-        />
-        <FileSelector
           file-label="Packaging codes for different foods"
           :country-code="countryCode"
           :file-interface="packagingCodesFile"
@@ -886,6 +821,8 @@ onMounted(async () => {
         </section>
       </div>
     </div>
+
+    <SourcesSection />
 
     <footer class="page-footer stack stack-l">
       <div class="page-wrap page-footer__content">
@@ -996,8 +933,8 @@ onMounted(async () => {
 }
 
 .email-prompt {
-  $bg: #152e51; /* blue */
   $bg: constants.$red_grape;
+  $bg: #152e51; /* blue */
 
   margin: 1em;
   padding: 2em;
@@ -1010,11 +947,12 @@ onMounted(async () => {
   align-items: center;
   gap: 2em;
 
-  > div {
+  > :first-child {
     flex-grow: 1;
   }
 
-  > a {
+  > :last-child {
+    text-align: right;
     flex-shrink: 0;
   }
 

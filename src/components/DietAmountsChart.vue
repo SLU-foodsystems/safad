@@ -85,14 +85,18 @@ const reshapeData = (amountsPerCategory: Record<string, number>) => {
 };
 
 /**
- * Get max value, ceil()'d' to the highest significant digit.
- * E.g. if max is 0.312 -> 0.4
- *                193 -> 200
+ * Get max value, ceil()'d halfway to the highest significant digit.
+ * E.g. if max is 0.312 -> 0.35
+ *                193   ->  200
+ *                1330  -> 1500
  */
 const getRoundedMax = (values: number[]) => {
   const max = Math.max(...values);
-  const x = Math.ceil(Math.log10(max)) - 1;
-  return Math.ceil(max / 10 ** x) * 10 ** x;
+  const pwr = Math.ceil(Math.log10(max)) - 1;
+  const upper = Math.ceil(max / 10 ** pwr) * 10 ** pwr;
+  const lower = Math.floor(max / 10 ** pwr) * 10 ** pwr;
+  const halfway = (upper + lower) / 2;
+  return (max < halfway) ? halfway : upper;
 };
 
 const drawChart = () => {

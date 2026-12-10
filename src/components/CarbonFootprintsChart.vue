@@ -14,9 +14,7 @@ import { defaultRpcNames } from "@/lib/efsa-names";
 // Code: aggregated impacts
 type GraphData = [string, number[]][];
 
-const props = defineProps<{
-  data: GraphData;
-}>();
+const props = defineProps<{ data: GraphData }>();
 
 type Color = string;
 const dataMap: [string, number, Color][] = [
@@ -91,7 +89,7 @@ const drawChart = async () => {
     };
   });
 
-  if (data.length === 0 || !data[0]) return;
+  if (data.length === 0 || !data[0]) return;
 
   const columns = Object.keys(data[0]).filter((x) => x !== "category");
 

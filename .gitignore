@@ -6,6 +6,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+package-lock.json
 
 node_modules
 dist
@@ -24,3 +25,17 @@ dist-ssr
 *.sw?
 
 data-preprocessing/rpc-parameters/csv-out/*.csv
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+**/.Rproj.user/
+**/.Rhistory
+**/.RData
+**/.Ruserdata
+
+SAFAD files/
+# Temporary excel files 
+$~*
+.Rproj
+.Rproj.user

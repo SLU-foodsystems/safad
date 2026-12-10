@@ -1,6 +1,7 @@
 import { N_PROCESS_GHGS } from "@/lib/constants";
 import { mapValues } from "@/lib/utils";
 
+// Hard-coded to match the order of columns in IP Energy Proc.csv
 const CARRIER_ORDER = [
   "Electricity",
   "Heating oil",
@@ -13,11 +14,6 @@ const CARRIER_ORDER = [
   "District heating",
 ] as const;
 
-const hasCountryDependentDemands = (
-  carrier: string,
-  demands: number[] | Record<string, number[]>
-): demands is Record<string, number[]> => carrier === "Electricity";
-
 /**
  * Create a mapping between processes and ghg impacts per kilo for a given
  * country.
@@ -25,29 +21,29 @@ const hasCountryDependentDemands = (
 export function getProcessEnvFactors(
   countryCode: string,
   processEnergyDemands: Record<string, number[]>,
-  emissionsFactors: Record<string, number[] | Record<string, number[]>>
+  emissionsFactors: Record<string, Record<string, number[]>>
 ): Record<string, number[]> {
   const result: Record<string, number[]> = {};
   Object.entries(processEnergyDemands).forEach(
     ([processCode, demandPerCarrier]) => {
-      const factors = Array.from({ length: N_PROCESS_GHGS }).map((_) => 0);
+      const factors = Array.from({ length: N_PROCESS_GHGS }).map(() => 0);
       demandPerCarrier.forEach((mjPerKg, carrierIdx) => {
-        // Exit early if it's not using this energyType
+        // Exit early if we're not using this energyType
         if (mjPerKg === 0) return;
 
         const carrier = CARRIER_ORDER[carrierIdx];
         if (!carrier) {
           throw new Error(`Index out of bounds for carrierIdx ${carrierIdx}.`);
         }
+
         const demands = emissionsFactors[carrier];
         if (!demands) {
           throw new Error(
             `No energy demands found for given carrier ${carrier}`
           );
         }
-        const ghgsPerMj: number[] = hasCountryDependentDemands(carrier, demands)
-          ? demands[countryCode]!
-          : demands;
+
+        const ghgsPerMj: number[] = demands[countryCode] ?? demands.RoW;
 
         if (!ghgsPerMj) {
           throw new Error(
@@ -57,7 +53,7 @@ export function getProcessEnvFactors(
         }
 
         ghgsPerMj.forEach((factor, i) => {
-          factors[i]! += factor * mjPerKg;
+          factors[i] += factor * mjPerKg;
         });
       });
 
@@ -87,7 +83,7 @@ export const computeProcessImpacts = (
     Object.fromEntries(
       Object.entries(processAmounts)
         // TODO: We could/should warn when processId is _not_ in processAmounts,
-        // as that may indicate a malformatted/invalid/unexpected process, which
+        // as that may indicate a malformatted/invalid/unexpected facet, which
         // can be difficult to debug / detect.
         .filter(([processId]) => processFactors[processId] !== undefined)
         .map(([processId, amountGram]) => [
@@ -96,3 +92,85 @@ export const computeProcessImpacts = (
         ])
     )
   );
+
+function addProcessImpacts(
+  target: NestedRecord<string, number[]>,
+  source: Record<string, { [k: string]: number[] }>
+) {
+  Object.entries(source).forEach(([category, processes]) => {
+    target[category] ??= {};
+    Object.entries(processes).forEach(([process, values]) => {
+      target[category]![process] ??= values.map(() => 0);
+      values.forEach(
+        (value, index) =>
+          (target[category]![process]![index] =
+            (target[category]![process]![index] || 0) + value)
+      );
+    });
+  });
+}
+
+function getOriginWeightedProcessEnvFactors(
+  originFactors: RpcOriginWaste[string],
+  processEnergyDemands: Record<string, number[]>,
+  emissionsFactors: Record<string, Record<string, number[]>>
+) {
+  const result: Record<string, number[]> = {};
+
+  Object.entries(originFactors).forEach(([origin, [share]]) => {
+    const factors = getProcessEnvFactors(
+      origin,
+      processEnergyDemands,
+      emissionsFactors
+    );
+    Object.entries(factors).forEach(([process, values]) => {
+      result[process] ??= values.map(() => 0);
+      values.forEach(
+        (value, index) => (result[process]![index] += value * share)
+      );
+    });
+  });
+
+  return result;
+}
+
+export function computeDietProcessImpacts(
+  processLocationAmounts: ProcessLocationAmounts,
+  processEnergyDemands: Record<string, number[]>,
+  emissionsFactorsEnergy: Record<string, Record<string, number[]>>,
+  consumerCountry: string,
+  rpcOriginWaste: RpcOriginWaste
+): NestedRecord<string, number[]> {
+  const result: NestedRecord<string, number[]> = {};
+  const consumerFactors = getProcessEnvFactors(
+    consumerCountry,
+    processEnergyDemands,
+    emissionsFactorsEnergy
+  );
+
+  Object.entries(processLocationAmounts).forEach(([terminalRpc, locations]) => {
+    addProcessImpacts(
+      result,
+      computeProcessImpacts(locations.consumer, consumerFactors)
+    );
+
+    const originFactors = rpcOriginWaste[terminalRpc];
+    if (!originFactors) {
+      throw new Error(`Missing origin shares for terminal RPC ${terminalRpc}.`);
+    }
+
+    addProcessImpacts(
+      result,
+      computeProcessImpacts(
+        locations.producer,
+        getOriginWeightedProcessEnvFactors(
+          originFactors,
+          processEnergyDemands,
+          emissionsFactorsEnergy
+        )
+      )
+    );
+  });
+
+  return result;
+}

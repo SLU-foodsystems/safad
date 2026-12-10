@@ -94,6 +94,7 @@ onMounted(drawChart);
   position: relative;
   overflow: hidden;
 
+  &::before,
   &::after {
     content: "";
     top: 0;
@@ -102,10 +103,15 @@ onMounted(drawChart);
     height: 100%;
     border-radius: 50%;
     position: absolute;
-    box-shadow:
-      inset 0 0 1.5em 1em constants.$background,
-      0 0 0 10em constants.$background;
     pointer-events: none;
+    z-index: 1;
+  }
+
+  &::before {
+    box-shadow: inset 0 0 1.5em 1em constants.$background;
+  }
+  &::after {
+    box-shadow: 0 0 0 20em constants.$background;
   }
 }
 </style>
