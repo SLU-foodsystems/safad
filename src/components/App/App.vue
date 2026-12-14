@@ -69,6 +69,7 @@ const {
   sfaRecipesFile,
   isLoading,
   isInitialized,
+  loadError,
 } = useSafadFiles(RE, countryCode);
 
 const missingDietPoland = computed(
@@ -473,6 +474,9 @@ watch([isInitialized, isLoading], ([initialized, loading]) => {
     </div>
 
     <div class="page-wrap stack stack-l">
+      <p v-if="loadError" role="alert">
+        Failed to load application data: {{ loadError }}
+      </p>
       <section class="stack stack-l">
         <h2 class="hr-header">
           <span>Download results</span>
