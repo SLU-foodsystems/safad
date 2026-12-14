@@ -284,6 +284,7 @@ $bg-light: color.adjust($bg, $lightness: 10%);
   background: $bg;
   color: white;
   overflow: hidden;
+  border: 2px solid $bg;
 }
 
 .sources-tabs {
