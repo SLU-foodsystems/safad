@@ -6,7 +6,6 @@ import emissionsFactorsEnergyCsv from "@/default-input-files/SAFAD IEF Energy.cs
 import emissionsFactorsPackagingCsv from "@/default-input-files/SAFAD IEF Packaging.csv?raw";
 import emissionsFactorsTransportCsv from "@/default-input-files/SAFAD IEF Transport.csv?raw";
 import processesEnergyDemandsCsv from "@/default-input-files/SAFAD IP Energy Proc.csv?raw";
-import preparationProcessesCsv from "@/default-input-files/SAFAD IP Preparation Processes.csv?raw";
 import packagingCodesCsv from "@/default-input-files/SAFAD IP Packaging.csv?raw";
 import footprintsRpcsCsv from "@/default-input-files/SAFAD ID Footprints RPC.csv?raw";
 import foodsRecipesCsv from "@/default-input-files/SAFAD IP Recipes.csv?raw";
@@ -34,9 +33,6 @@ const emissionsFactorsTransport = Parsers.parseEmissionsFactorsTransport(
 const processesEnergyDemands = Parsers.parseProcessesEnergyDemands(
   processesEnergyDemandsCsv
 );
-const preparationProcesses = Parsers.parsePreparationProcesses(
-  preparationProcessesCsv
-);
 const packagingCodes = Parsers.parsePackagingCodes(packagingCodesCsv);
 const footprintsRpcs = Parsers.parseFootprintsRpcs(footprintsRpcsCsv);
 const foodsRecipes = Parsers.parseFoodsRecipes(foodsRecipesCsv);
@@ -55,7 +51,6 @@ describe("diet-output-generator.ts", async () => {
   RE.setEmissionsFactorsEnergy(emissionsFactorsEnergy);
   RE.setEmissionsFactorsTransport(emissionsFactorsTransport);
   RE.setProcessesEnergyDemands(processesEnergyDemands);
-  RE.setPreparationProcesses(preparationProcesses);
   RE.setPackagingCodes(packagingCodes);
   RE.setFootprintsRpcs(footprintsRpcs);
   RE.setFoodsRecipes(foodsRecipes);
@@ -103,5 +98,36 @@ describe("diet-output-generator.ts", async () => {
         }
       }
     });
+  });
+
+  test("Process impacts include retail and consumer waste", () => {
+    const food = "A.01.03.001.008";
+    const process = "F28.A0C03";
+    const withoutWaste = RE.computeImpacts([[food, 1000]], false)[1]["A.01"]![
+      process
+    ]!;
+    const withWaste = RE.computeImpacts([[food, 1000]], true)[1]["A.01"]![
+      process
+    ]!;
+    const wasteFactor = 1 / ((1 - 0.02) * (1 - 0.25));
+
+    withWaste.forEach((impact, index) => {
+      expect(impact / withoutWaste[index]!).toBeCloseTo(wasteFactor, 12);
+    });
+  });
+
+  test("Milk powder transport remains positive through nested yields", () => {
+    const [rpcAmounts, , , transportAmounts] = RE.reduceDiet([
+      ["A.08.03.003.002", 1000],
+    ]);
+    const [rpcCode, amount] = rpcAmounts[0]!;
+    const transportedAmount = transportAmounts[rpcCode] || 0;
+    const transportImpacts = RE.computeImpacts([["A.08.03.003.002", 1000]])[3][
+      rpcCode
+    ]!;
+
+    expect(rpcCode).toBe("A.08.01.001.002");
+    expect(transportedAmount).toBeCloseTo(1086.1301, 4);
+    expect(transportImpacts.every((impact) => impact > 0)).toBe(true);
   });
 });

@@ -17,12 +17,29 @@ declare global {
   type Diet = FoodEntry[];
 
   // FoodEx2.2 recipes
-  // component, facet(s), % share, yield
-  type FoodsRecipeElement = [string, string[], number, number];
+  // component, facet(s), share, reverse yield × allocation, preparation,
+  // preparation reverse yield, include component preparation, transport on net
+  // weight
+  interface FoodsRecipeElement {
+    rpcCode: string;
+    processFacets: string[];
+    share: number;
+    reverseYield: number;
+    preparationProcessFacets: string[];
+    preparationReverseYield: number;
+    includeComponentPreparation: boolean;
+    transportOnNetWeight: boolean;
+  }
   type FoodsRecipeEntry = FoodsRecipeElement[];
   type FoodsRecipes = {
     [foodexCode: string]: FoodsRecipeEntry
   };
+
+  type ProcessLocation = "consumer" | "producer";
+  type ProcessLocationAmounts = Record<
+    string,
+    Record<ProcessLocation, NestedRecord<string, number>>
+  >;
 
   // Factors are multiples of impact per kg of food per day.
   interface RpcFootprintsByOrigin {

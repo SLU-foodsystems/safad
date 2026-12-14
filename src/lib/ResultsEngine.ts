@@ -1,6 +1,6 @@
 import reduceDiet from "@/lib/rpc-reducer";
 import {
-  computeProcessImpacts,
+  computeDietProcessImpacts,
   getProcessEnvFactors,
 } from "@/lib/process-emissions";
 
@@ -32,11 +32,10 @@ class ResultsEngine {
   processEnvFactors?: Record<string, number[]>;
 
   emissionsFactorsPackaging?: Record<string, number[]>;
-  emissionsFactorsEnergy?: Record<string, number[] | Record<string, number[]>>;
+  emissionsFactorsEnergy?: Record<string, Record<string, number[]>>;
   emissionsFactorsTransport?: NestedRecord<string, number[]>;
 
   processesEnergyDemands?: Record<string, number[]>;
-  preparationProcesses?: Record<string, string[]>;
   packagingCodes?: Record<string, string>;
 
   wasteRetailAndConsumer?: Record<string, number[]>;
@@ -54,7 +53,6 @@ class ResultsEngine {
       this.setEmissionsFactorsPackaging.bind(this);
     this.setEmissionsFactorsTransport =
       this.setEmissionsFactorsTransport.bind(this);
-    this.setPreparationProcesses = this.setPreparationProcesses.bind(this);
     this.setPackagingCodes = this.setPackagingCodes.bind(this);
     this.setWasteRetailAndConsumer = this.setWasteRetailAndConsumer.bind(this);
     this.setFoodsRecipes = this.setFoodsRecipes.bind(this);
@@ -136,11 +134,11 @@ class ResultsEngine {
     this.foodsRecipes = foodsRecipes;
   }
 
-  private attemptUpdateProcessEmissionsFactors() {
+  private updateProcessEmissionsFactors() {
     if (
       this.countryCode &&
-      this.emissionsFactorsEnergy &&
-      this.processesEnergyDemands
+      this.processesEnergyDemands &&
+      this.emissionsFactorsEnergy
     ) {
       this.processEnvFactors = getProcessEnvFactors(
         this.countryCode,
@@ -152,24 +150,21 @@ class ResultsEngine {
 
   public setCountryCode(countryCode: string) {
     this.countryCode = countryCode;
-    this.attemptUpdateProcessEmissionsFactors();
+    this.updateProcessEmissionsFactors();
   }
 
   public setEmissionsFactorsEnergy(
-    emissionsFactorsProcesses: Record<
-      string,
-      number[] | Record<string, number[]>
-    >
+    emissionsFactorsProcesses: Record<string, Record<string, number[]>>
   ) {
     this.emissionsFactorsEnergy = emissionsFactorsProcesses;
-    this.attemptUpdateProcessEmissionsFactors();
+    this.updateProcessEmissionsFactors();
   }
 
   public setProcessesEnergyDemands(
     processesEnergyDemands: Record<string, number[]>
   ) {
     this.processesEnergyDemands = processesEnergyDemands;
-    this.attemptUpdateProcessEmissionsFactors();
+    this.updateProcessEmissionsFactors();
   }
 
   public setEmissionsFactorsPackaging(
@@ -184,12 +179,6 @@ class ResultsEngine {
     this.emissionsFactorsTransport = emissionsFactorsTransport;
   }
 
-  public setPreparationProcesses(
-    preparationProcesses: Record<string, string[]>
-  ) {
-    this.preparationProcesses = preparationProcesses;
-  }
-
   public setPackagingCodes(packagingCodes: Record<string, string>) {
     this.packagingCodes = packagingCodes;
   }
@@ -197,9 +186,6 @@ class ResultsEngine {
   public reduceDiet(diet: Diet, withWaste = true) {
     if (!this.foodsRecipes) {
       throw new Error("RE::reduceDiet called without foodsRecipes.");
-    }
-    if (!this.preparationProcesses) {
-      throw new Error("RE::reduceDiet called without preparationProcesses.");
     }
     if (!this.packagingCodes) {
       throw new Error("RE::reduceDiet called without packagingCodes.");
@@ -214,12 +200,7 @@ class ResultsEngine {
       }
       dietWithWaste = adjustDietForWaste(diet, this.wasteRetailAndConsumer);
     }
-    return reduceDiet(
-      dietWithWaste,
-      this.foodsRecipes,
-      this.preparationProcesses,
-      this.packagingCodes
-    );
+    return reduceDiet(dietWithWaste, this.foodsRecipes, this.packagingCodes);
   }
 
   private getRpcFootprints(
@@ -267,6 +248,10 @@ class ResultsEngine {
       throw new Error("Compute called when no rpcParameters were set.");
     }
 
+    if (!this.rpcOriginWaste) {
+      throw new Error("Compute called when no rpc origin shares were set.");
+    }
+
     if (!this.countryCode || !this.processEnvFactors) {
       throw new Error("Compute called when no country or process was set.");
     }
@@ -283,12 +268,12 @@ class ResultsEngine {
       );
     }
 
-    const [
-      rpcAmounts,
-      processesAmounts,
-      packagingAmounts,
-      transportlessAmounts,
-    ] = this.reduceDiet(diet, withWaste);
+    const dietWithWaste = withWaste
+      ? adjustDietForWaste(diet, this.wasteRetailAndConsumer!)
+      : diet;
+
+    const [rpcAmounts, processAmounts, packagingAmounts, transportAmounts] =
+      this.reduceDiet(dietWithWaste, false);
 
     const rpcImpacts = Object.fromEntries(
       rpcAmounts.map(([rpc, amountGram]) => [
@@ -298,27 +283,27 @@ class ResultsEngine {
     );
 
     // Per-process impacts
-    const processesEnvImpacts = computeProcessImpacts(
-      processesAmounts,
-      this.processEnvFactors
+    const processesEnvImpacts = computeDietProcessImpacts(
+      processAmounts,
+      this.processesEnergyDemands!,
+      this.emissionsFactorsEnergy!,
+      this.countryCode!,
+      this.rpcOriginWaste
     );
 
     const emissionsFactorsPackaging = this.emissionsFactorsPackaging;
-
     // Map the packagingAmounts to their respective emission factors
     const packagingEnvImpacts = mapValues(packagingAmounts, (amounts) =>
-      Object.fromEntries(
-        Object.entries(amounts).map(([packagingId, amount]) => {
-          const emissionsFactors = emissionsFactorsPackaging[packagingId];
-          if (!emissionsFactors) {
-            throw new Error(
-              "Emissions factors missing for packagagingId ${packagagingId}"
-            );
-          }
+      mapValues(amounts, (amount, packagingId) => {
+        const emissionsFactors = emissionsFactorsPackaging[packagingId];
+        if (!emissionsFactors) {
+          throw new Error(
+            `Emissions factors missing for packagingId ${packagingId}`
+          );
+        }
 
-          return [packagingId, emissionsFactors.map((x) => (x * amount) / 1e3)];
-        })
-      )
+        return emissionsFactors.map((x) => (x * amount) / 1e3);
+      })
     );
 
     const { rpcOriginWasteFull, countryCode } = this;
@@ -326,16 +311,18 @@ class ResultsEngine {
     const emissionsFactorsTransport =
       this.emissionsFactorsTransport[countryCode];
     if (!emissionsFactorsTransport) {
-      throw new Error(`No emissions factors found for country ${countryCode}`);
+      throw new Error(
+        `No transport emissions factors found for country ${countryCode}`
+      );
     }
 
     // Transport impacts
-    const transportEnvImpactsEntries = rpcAmounts
+    const transportEnvImpactsEntries = Object.entries(transportAmounts)
       .map(([rpcCode, amount]) => [
         rpcCode,
         computeTransportEmissions(
           rpcCode,
-          amount - (transportlessAmounts[rpcCode] || 0),
+          amount || 0,
           rpcOriginWasteFull,
           emissionsFactorsTransport
         ),
@@ -373,7 +360,7 @@ class ResultsEngine {
     const codesInRecipes = new Set(Object.keys(this.foodsRecipes));
     Object.values(this.foodsRecipes).forEach((recipe: FoodsRecipeEntry) => {
       recipe.forEach((component) => {
-        const code = component[0];
+        const code = component.rpcCode;
         codesInRecipes.add(code);
       });
     });

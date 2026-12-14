@@ -11,9 +11,9 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 0115,"Barley, average","Cereals, incl feed",44,Barley
 01701,"Beans, dry",Pulses,176,"Beans, dry"
 01355.01,Blueberries,Berries,552,Blueberries
-01377,"Brazil nuts, in shell",Nuts,221,"Almonds, with shell"
+01377,"Brazil nuts, in shell",Nuts,216,"Brazil nuts, in shell"
 01702,"Broad beans and horse beans, dry","Pulses, incl feed",181,"Broad beans, horse beans, dry"
-01243,"Broad beans and horse beans, green",Vegetables,181,"Broad beans, horse beans, dry"
+01243,"Broad beans and horse beans, green",Vegetables,420,"Broad beans and horse beans, green"
 01192,Buckwheat,Seeds,89,Buckwheat
 01212,Cabbages,Vegetables,358,Cabbages and other brassicas
 01195,Canary seed,Nuts,101,Canary seed
@@ -21,13 +21,13 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 01251,Carrots and turnips,Vegetables,426,Carrots and turnips
 01372,"Cashew nuts, in shell",Nuts,217,"Cashew nuts, with shell"
 01520.01,"Cassava, fresh",Vegetables,125,Cassava
-01213,"Cauliflowers and broccoli, average",Vegetables,568,"Melons, other (inc.cantaloupes)"
+01213,"Cauliflowers and broccoli, average",Vegetables,393,Cauliflowers and broccoli
 01199.90,Cereals n.e.c.,Cereals,103,"Grain, mixed"
 01344.02,Cherries,Berries,531,Cherries
 01373,"Chestnuts, in shell",Nuts,220,Chestnut
 01703,"Chick peas, dry",Pulses,191,Chick peas
 01231,"chillies and peppers, green (capsicum spp. and pimenta spp.)",Spices,401,"Chillies and peppers, green"
-01652,"Chillies and peppers, green (Capsicum spp. and Pimenta spp.), raw",Spices,401,"Chillies and peppers, green"
+01652,"Chillies and peppers, dry (Capsicum spp. and Pimenta spp.), raw",Spices,689,"Chillies and peppers, dry (Capsicum spp., Pimenta spp.), raw"
 01640,Cocoa beans,Stimulants,661,"Cocoa, beans"
 01460,"Coconut, in shell",Nuts,249,Coconuts
 01610,"Coffee, green",Stimulants,656,"Coffee, green"
@@ -41,11 +41,11 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 01315,Figs,Fruits,569,Figs
 01193,Fonio,Cereals,94,Fonio
 21170.02,"game meat, fresh, chilled or frozen",Meat,1163,"Meat, game"
-01351.02,Gooseberries,Berries,549,Gooseberries
+01351.02,Gooseberries,Berries,550,Currants
 01330,Grapes,Fruits,560,Grapes
 01290.01,Green corn (maize),Vegetables,446,"Maize, green"
 01252,Green garlic,Vegetables,406,Garlic
-0142,"Groundnuts, excluding shelled",Nuts,221,"Almonds, with shell"
+0142,"Groundnuts, excluding shelled",Nuts,242,"Groundnuts, excluding shelled"
 01374,"Hazelnuts, in shell",Nuts,225,"Hazelnuts, with shell"
 0231,"hen eggs in shell, fresh",Dairy,1062,"Eggs, hen, in shell"
 21118.01,"horse meat, fresh or chilled",Meat,1097,"Meat, horse"
@@ -69,6 +69,10 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 21114,"meat of rabbits and hares, fresh or chilled",Meat,1141,"Meat, rabbit"
 21115,"meat of sheep, fresh or chilled",Meat,977,"Meat, sheep"
 21124,"meat of turkeys, fresh or chilled",Meat,1080,"Meat, turkey"
+21151,"Edible offal of cattle, fresh, chilled or frozen",Meat,867,"Meat, cattle"
+21153,"Edible offal of pigs, fresh, chilled or frozen",Meat,1035,"Meat, pig"
+21511.01,"Fat of pigs",Meat,1037,"Fat of pigs"
+21523,Tallow,Meat,1225,Tallow
 0118,Millet,Cereals,79,Millet
 01199.02,Mixed grain,Cereals,103,"Grain, mixed"
 01270,Mushrooms and truffles,Mushrooms,449,Mushrooms and truffles
@@ -76,7 +80,7 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 02910,natural honey,Other,1182,"Honey, natural"
 01653,"nutmeg, mace, cardamoms, raw",Spices,702,"Nutmeg, mace and cardamoms"
 0117,Oats,"Cereals, incl feed",75,Oats
-01491.01,Oil palm fruit,"Oil crops, tree",339,Oilseeds nes
+01491.01,Oil palm fruit,"Oil crops, tree",254,Oil palm fruit
 01491.02,Oil palm seeds,"Oil crops, tree",339,Oilseeds nes
 01450,Olives,"Oil crops, tree",260,Olives
 01253.02,"Onions and shallots, dry (excluding dehydrated)",Vegetables,403,"Onions, dry"
@@ -106,10 +110,10 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 01342.02,Quinces,Other,523,Quinces
 01194,Quinoa,Seeds,92,Quinoa
 01443,rapeseed or colza seed,Seeds,270,Rapeseed
-01353.01,Raspberries,Berries,552,Blueberries
+01353.01,Raspberries,Berries,547,Raspberries
 02211,raw milk of cattle,Dairy,882,"Milk, whole fresh cow"
 02291,raw milk of sheep,Dairy,982,"Milk, whole fresh sheep"
-0113,Rice,Cereals,103,"Grain, mixed"
+0113,Rice,Cereals,27,"Rice"
 0116,Rye,"Cereals, incl feed",71,Rye
 01444,Sesame seed,Seeds,289,Sesame seed
 0114,Sorghum,Cereals,83,Sorghum
@@ -118,13 +122,13 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 01215,Spinach,Vegetables,373,Spinach
 01354,Strawberries,Fruits,544,Strawberries
 01801,Sugar beet,Sugar crops,157,Sugar beet
-01802,Sugar cane,Sugar crops,157,Sugar beet
+01802,Sugar cane,Sugar crops,156,Sugar cane
 01445,Sunflower seed,Oil crops,267,Sunflower seed
 01530,Sweet potatoes,Roots,122,Sweet potatoes
 01324,"Tangerines, mandarins, clementines",Fruits,495,"Tangerines, mandarins, clementines, satsumas"
 01234,"Tomatoes, average",Vegetables,388,Tomatoes
 01191,Triticale,Cereals,97,Triticale
-01929.02,"True hemp, raw or retted",Other,103,"Grain, mixed"
+01929.02,Hempseed,Oil crops,336,Hempseed
 01376,"Walnuts, in shell",Nuts,222,"Walnuts, with shell"
 01221,Watermelons,Fruits,567,Watermelons
 01709.01,Vetches,Other,205,Vetches
@@ -135,9 +139,9 @@ SUA Code,SUA Name,Category,Item Code,Item Name
 01655,"Cinnamon and cinnamon-tree flowers, raw",Spices,693,Cinnamon (cannella)
 01656,"Cloves (whole stems), raw",Spices,698,Cloves
 01657,"Ginger, raw",Spices,720,Ginger
-01658,Water buffalo milk,Dairy,882,"Milk, whole fresh cow"
-02212,"Vanilla, raw",Spices,692,Vanilla
-02292,Goat milk,Dairy,982,"Milk, whole fresh sheep"
+02212,Water buffalo milk,Dairy,951,"Raw milk of buffalo"
+01658,"Vanilla, raw",Spices,692,Vanilla
+02292,Goat milk,Dairy,1020,"Raw milk of goats"
 21113.02,Pig meat,Meat,1035,"Meat, pig"
 21170.01,Pigeon fresh meat,Meat,1166,Meat nes
 21170.92,"Other meat n.e.c, fresh, chilled or frozen",Meat,1166,Meat nes
@@ -198,3 +202,12 @@ BF-54,Cod roe,Fish,,Fish
 BF-55,Whiting,Fish,,Fish
 BF-56,Haddock,Fish,,Fish
 BF-57,Lumpfish roe,Fish,,Fish
+MI-51,"Cultivated mushroom (syn. Button mushroom) (Agaricus bisporus)",Mushrooms,449,Mushrooms and truffles
+MI-52,"Oyster mushroom (Pleurotus ostreatus)",Mushrooms,449,Mushrooms and truffles
+MI-53,"Shiitake mushroom (Lentinus edodes)",Mushrooms,449,Mushrooms and truffles
+MI-54,"Honey mushroom (Armillaria mellea)",Mushrooms,449,Mushrooms and truffles
+MI-55,"Boletus (Boletus (and other) spp.)",Mushrooms,449,Mushrooms and truffles
+MI-56,"Truffle (Tuber spp.)",Mushrooms,449,Mushrooms and truffles
+MI-57,"Morel (Morchella esculanta)",Mushrooms,449,Mushrooms and truffles
+MI-58,"Cantharelle (Cantharellus cibarius)",Mushrooms,449,Mushrooms and truffles
+MI-59,"Orange agaric (Lactarius deliciosus)",Mushrooms,449,Mushrooms and truffles

@@ -17,6 +17,11 @@ const asNumber = (str: string, elseValue = 0): number => {
 const isNumber = (str: string): boolean =>
   !Number.isNaN(Number.parseFloat(str));
 
+const isFx2Code = (maybeCode: string) =>
+  !!maybeCode &&
+  maybeCode.startsWith("A") &&
+  maybeCode.split("#")[0].length === 5;
+
 const isCode = (maybeCode: string | undefined): boolean =>
   !!maybeCode &&
   (maybeCode[0] === "A" || maybeCode[0] === "I") &&
@@ -36,7 +41,7 @@ export enum CsvValidationErrorType {
   MinRows = "MIN_ROWS",
   MaxRows = "MAX_ROWS",
   MinCols = "MIN_COLS",
-  MaxCols = "MIN_ROWS",
+  MaxCols = "MAX_COLS",
   SingleCol = "SINGLE_COL",
   SemiColon = "SEMI_COLON",
   Empty = "EMPTY",
@@ -127,23 +132,23 @@ export function parseEmissionsFactorsEnergy(
 ) {
   const csv = parseCsvFile(csvString, { delimiter }).slice(1); // Drop Header
 
-  const emissionsFactors: Record<string, number[] | Record<string, number[]>> =
-    { Electricity: {} };
+  const emissionsFactors: Record<string, Record<string, number[]>> = {};
 
-  // maxCols = 10 for some flexibility for comments etc
-  const err = validateCsv(csv, { minCols: 6, maxCols: 10 });
+  // maxCols = 9 for some flexibility for comments etc
+  const err = validateCsv(csv, { minCols: 5, maxCols: 9 });
   if (err) {
     throw new CsvValidationError(err);
   }
 
-  csv.forEach(([carrier, _country, countryCode, ...ghgsStrs]: string[]) => {
+  csv.forEach(([carrier, countryCode, ...ghgsStrs]: string[], idx: number) => {
     const ghgs = ghgsStrs.map((x) => asNumber(x, 0));
-    if (carrier === "Electricity") {
-      (emissionsFactors[carrier] as Record<string, number[]>)[countryCode!] =
-        ghgs;
-    } else {
-      emissionsFactors[carrier!] = ghgs;
+    if (!countryCode) {
+      throw new Error(
+        `Missing countryCode when parsing energy emissions factors file for row ${idx}.`
+      );
     }
+    emissionsFactors[carrier] ??= {};
+    emissionsFactors[carrier][countryCode] = ghgs;
   });
 
   return emissionsFactors;
@@ -176,9 +181,7 @@ export function parseEmissionsFactorsTransport(
       // Convert all GHG factors to numbers, falling back to 0 if missing
       const ghgs = ghgsStrs.map((x) => asNumber(x, 0));
 
-      if (results[consumptionCountryCode] === undefined) {
-        results[consumptionCountryCode] = {};
-      }
+      results[consumptionCountryCode] ??= {};
 
       results[consumptionCountryCode][productionCountryCode!] = ghgs;
     }
@@ -209,15 +212,14 @@ export function parseProcessesEnergyDemands(
 ): Record<string, number[]> {
   const csv = parseCsvFile(csvString, { delimiter }).slice(1);
 
-  // MaxCols with some margin for comments etc
-  const err = validateCsv(csv, { minCols: 13, maxCols: 18 });
+  const err = validateCsv(csv, { minCols: 12, maxCols: 18 });
   if (err) {
     throw new CsvValidationError(err);
   }
 
   // TODO: ensure length of demandsStrs is correct
   return Object.fromEntries(
-    csv.map(([code, _processName, _totalEnergy, _note, ...demandsStrs]) => {
+    csv.map(([code, _processName, _totalEnergy, ...demandsStrs]) => {
       // Covnert from strings to numbers
       const demands = demandsStrs.map((x) => asNumber(x, 0));
       return [code, demands];
@@ -305,6 +307,14 @@ export function parseFootprintsRpcs(csvString: string, delimiter = ",") {
     );
   }
 
+  // We recently introduced a column at the end of the file indicating if the
+  // data is approximated or holds direct values.
+  // To maintain backward-compatibility, we try to find and drop any rows with a
+  // "too long" set of indicators and drop them.
+  // This would turn complicated if we want to add or remove more indicators in
+  // the future.
+  data.filter((row) => row.length == 45).forEach((row) => row.pop());
+
   const rpcFootprints = {} as RpcFootprintsByOrigin;
 
   // First, we store all footprints in a nested map, like this:
@@ -331,9 +341,7 @@ export function parseFootprintsRpcs(csvString: string, delimiter = ",") {
       ]) => {
         if (!rpcCode || rpcCode.trim() === "NA") return;
 
-        if (rpcFootprints[rpcCode] === undefined) {
-          rpcFootprints[rpcCode] = {};
-        }
+        rpcFootprints[rpcCode] ??= {};
 
         // Handle if someone inputs RoW (or any other case invariant)
         if (originCode!.toLowerCase().trim() === "row") {
@@ -417,16 +425,31 @@ export function parseDiet(csvString: string, delimiter = ","): Diet {
   }
 
   const firstNRows = data.slice(0, 10);
-  const codesInFirstCol = firstNRows.every(([maybeCode]) => isCode(maybeCode));
+
+  /**
+   * Migration, temporary (introduced 2026-10-23):
+   * FoodEx1 codes used to be in column 1, and foodex2 in column 2. We switched
+   * this for the release of 2.0, but we want to support old versions.
+   */
+  const isOldFormat = firstNRows.every(
+    ([col1, col2]) => isCode(col1) && (!col2 || isFx2Code(col2))
+  );
+
+  if (!isOldFormat) {
+    const fx1CodesInSecondCol = firstNRows.every(([_fx2Code, maybeFx1Code]) =>
+      isCode(maybeFx1Code)
+    );
+    if (!fx1CodesInSecondCol) {
+      throw new CsvValidationError(
+        CsvValidationErrorType.Unknown,
+        "The values in the second column do not look like foodex-codes (i.e. starting with A or I)."
+      );
+    }
+  }
+
   const amountsInLastCol = firstNRows.every(([_0, _1, _2, _3, _4, amount]) =>
     isNumber(amount!)
   );
-  if (!codesInFirstCol) {
-    throw new CsvValidationError(
-      CsvValidationErrorType.Unknown,
-      "The values in the first column do not look like foodex-codes (i.e. starting with A or I)."
-    );
-  }
   if (!amountsInLastCol) {
     throw new CsvValidationError(
       CsvValidationErrorType.Unknown,
@@ -434,9 +457,23 @@ export function parseDiet(csvString: string, delimiter = ","): Diet {
     );
   }
 
+  const fx2Fx1Map: Record<string, string> = {};
+
   // Collect diet in a map to merge any food items that re-occur.
   const summarizedDiet: Record<string, number> = {};
-  data.forEach(([code, _fx2code, _l1, _l2, _name, amount]) => {
+  data.forEach(([fx2Code, fx1Code, _l1, _l2, _name, amount], i) => {
+    let code;
+    if (isOldFormat) {
+      code = fx2Code; // Would then be the FoodEx1 code, directly
+    } else {
+      code = fx2Fx1Map[fx2Code] || fx1Code;
+    }
+    if (!code) {
+      console.warn(
+        `Missing diet code for row ${i} (fx2: ${fx2Code}) (oldformat: ${isOldFormat})`
+      );
+      return;
+    }
     summarizedDiet[code!] = (summarizedDiet[code!] || 0) + asNumber(amount!);
   });
 
@@ -453,10 +490,10 @@ export function parseRpcOriginWaste(csvString: string, delimiter = ",") {
 
   const firstNRows = parametersCsv.slice(0, 20);
   const codesInFirstCol = firstNRows.every(([maybeCode]) => isCode(maybeCode));
-  const wasteCols = firstNRows.every(
-    ([_0, _1, _2, _3, w1, w2]) => isNumber(w1!) && isNumber(w2!)
+  const numCols = firstNRows.every(
+    ([_0, _1, _2, _3, share, waste]) => isNumber(share!) && isNumber(waste!)
   );
-  if (!codesInFirstCol || !wasteCols) {
+  if (!codesInFirstCol || !numCols) {
     throw new CsvValidationError(CsvValidationErrorType.Unknown);
   }
 
@@ -479,9 +516,7 @@ export function parseRpcOriginWaste(csvString: string, delimiter = ",") {
 
       // First time we see this RPC code? Add an empty object, which we will
       // populate with one obj per origin
-      if (acc[rpcCode] === undefined) {
-        acc[rpcCode] = {};
-      }
+      acc[rpcCode] ??= {};
 
       acc[rpcCode][originCode!] = [
         asNumber(originShare!),
@@ -495,13 +530,27 @@ export function parseRpcOriginWaste(csvString: string, delimiter = ",") {
   );
 }
 
+function deduplicateProcesses(
+  processes: string[],
+  recipeCode: string,
+  field: string
+) {
+  const uniqueProcesses = [...new Set(processes)];
+  if (uniqueProcesses.length !== processes.length) {
+    console.warn(
+      `Duplicate process codes in ${field} for recipe ${recipeCode}; duplicates removed.`
+    );
+  }
+  return uniqueProcesses;
+}
+
 export function parseFoodsRecipes(recipesCsvStr: string, delimiter = ",") {
   function removeCorruptValues(obj: FoodsRecipes) {
     Object.entries(obj).forEach(([id, _values]) => {
       obj[id] = obj[id]!.filter(
         // Remove all cases where the rpc code is "", which can happen for
         // empty rows, etc.
-        ([foodCode]) => foodCode && foodCode !== ""
+        ({ rpcCode: componentCode }) => componentCode && componentCode !== ""
       );
     });
   }
@@ -521,60 +570,94 @@ export function parseFoodsRecipes(recipesCsvStr: string, delimiter = ",") {
   // drop header in csv file
   const data = parseCsvFile(recipesCsvStr, { delimiter }).slice(1);
 
-  const err = validateCsv(data, { minCols: 10 });
+  const err = validateCsv(data, { minCols: 15 });
   if (err) {
     throw new CsvValidationError(err);
   }
 
   const firstNRows = data.slice(0, 40);
   const codesInFirstCol = firstNRows.every(([code]) => isCode(code));
-  const codesInThirdCol = firstNRows.every(([_0, _1, code]) => isCode(code));
-  if (!codesInFirstCol || !codesInThirdCol) {
+  const codesInFourthCol = firstNRows.every(([_0, , , code]) => isCode(code));
+  if (!codesInFirstCol || !codesInFourthCol) {
     throw new CsvValidationError(CsvValidationErrorType.Unknown);
   }
 
   data.forEach(
     ([
       code,
+      _fx2Code,
       _name,
       component,
+      _componentFx2Code,
       _componentName,
       facetStr,
       _facetDescr,
-      perc,
-      prob,
-      yieldFactor,
+      sharePercentage,
+      probability,
+      reverseYieldFactor,
       allocationFactor,
+      preparationCode,
+      _preparationName,
+      preparationYield,
+      includePreparation,
+      transportOnNetWeight,
     ]) => {
       if (code === "") return; // Empty row
-      const value = roundToPrecision(
-        (asNumber(perc!, 100) * asNumber(prob!, 1)) / 100,
+      const transportOnNetWeightValue = asNumber(transportOnNetWeight!, NaN);
+      if (![0, 1].includes(transportOnNetWeightValue)) {
+        throw new CsvValidationError(
+          CsvValidationErrorType.Other,
+          "Transport on net weight must be 0 or 1"
+        );
+      }
+      const includePreparationValue = asNumber(includePreparation!, 1);
+      if (![0, 1].includes(includePreparationValue)) {
+        throw new CsvValidationError(
+          CsvValidationErrorType.Other,
+          "Include component preparation must be 0 or 1"
+        );
+      }
+      const share = roundToPrecision(
+        (asNumber(sharePercentage!, 100) * asNumber(probability!, 1)) / 100,
         3
       );
 
       const netYieldFactor =
-        asNumber(yieldFactor!, 1) * asNumber(allocationFactor!, 1);
+        asNumber(reverseYieldFactor!, 1) * asNumber(allocationFactor!, 1);
 
-      if (value === 0) return;
+      if (share === 0) return;
 
       const PROCESS_UNSPECIFIED = "F28.A07XD";
       const processes = facetStr!
         .split("$")
         .filter((f) => f.startsWith("F28.") && f !== PROCESS_UNSPECIFIED);
 
-      const entry: [string, string[], number, number] = [
-        component!,
+      const uniqueProcesses = deduplicateProcesses(
         processes,
-        value,
-        netYieldFactor || 1,
-      ];
+        code!,
+        "processes"
+      );
+      const preparationProcesses = deduplicateProcesses(
+        preparationCode
+          ? preparationCode.split("$").filter((f) => f.startsWith("F28."))
+          : [],
+        code!,
+        "preparation processes"
+      );
+      const entry: FoodsRecipeElement = {
+        rpcCode: component!,
+        processFacets: uniqueProcesses,
+        share,
+        reverseYield: netYieldFactor || 1,
+        preparationProcessFacets: preparationProcesses,
+        preparationReverseYield: asNumber(preparationYield!, 0),
+        includeComponentPreparation: includePreparationValue === 1,
+        transportOnNetWeight: transportOnNetWeightValue === 1,
+      };
 
       const c = code!;
-      if (recipes[c] === undefined) {
-        recipes[c] = [entry];
-      } else {
-        recipes[c]!.push(entry);
-      }
+      recipes[c] ??= [];
+      recipes[c].push(entry);
     }
   );
 
