@@ -463,9 +463,8 @@ watch([isInitialized, isLoading], ([initialized, loading]) => {
                   v-for="(name, code) in COUNTRIES"
                   :key="code"
                   :value="code"
-                >
-                  {{ name }}
-                </option>
+                  v-text="name"
+                />
               </select>
             </label>
           </div>
