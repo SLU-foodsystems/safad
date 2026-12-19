@@ -74,8 +74,6 @@ describe("diet-output-generator.ts", async () => {
   test("Column sums match", () => {
     Object.entries(rowGroups).forEach(([code, rows]) => {
       if (rows.some((row) => row.includes("NA"))) return;
-      // TODO: Rice is for some reason wrong, need to look into it
-      if (code === "A.01.02.009.003") return;
 
       for (let colIdx = startIdx; colIdx <= endIdx; colIdx++) {
         const [totalRow, ...componentRows] = rows;
