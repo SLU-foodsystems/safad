@@ -458,7 +458,7 @@ watch([isInitialized, isLoading], ([initialized, loading]) => {
           <div class="country-select">
             <label class="cluster">
               <span>Selected country:</span>
-              <select v-model="countryCode">
+              <select v-model="countryCode" :disabled="!isInitialized">
                 <option
                   v-for="(name, code) in COUNTRIES"
                   :key="code"
