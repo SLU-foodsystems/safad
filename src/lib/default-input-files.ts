@@ -34,8 +34,8 @@ const rpcOriginWasteUrls: Record<string, string> = import.meta.glob(
  * Helper functions for fetching files
  */
 
-async function fetchFile(url: string) {
-  return await fetch(url).then((res) => {
+async function fetchFile(url: string, signal?: AbortSignal) {
+  return await fetch(url, { signal }).then((res) => {
     if (!res.ok) {
       console.error("File not found for url: " + url);
       throw new Error(res.statusText);
@@ -47,7 +47,8 @@ async function fetchFile(url: string) {
 
 async function fetchCountrySpecificFile(
   countryCode: string,
-  urlsMap: Record<string, string>
+  urlsMap: Record<string, string>,
+  signal?: AbortSignal
 ) {
   const keys = Object.keys(urlsMap);
 
@@ -59,7 +60,7 @@ async function fetchCountrySpecificFile(
     );
   }
 
-  return fetchFile(urlsMap[csvFileUrlKey]);
+  return fetchFile(urlsMap[csvFileUrlKey], signal);
 }
 
 export const raw = {
@@ -70,12 +71,12 @@ export const raw = {
   packagingCodes: () => fetchFile(packagingCodesUrl),
   footprintsRpcs: () => fetchFile(footprintsRpcsUrl),
   foodsRecipes: () => fetchFile(foodsRecipesUrl),
-  wasteRetailAndConsumer: (countryCode: string) =>
-    fetchCountrySpecificFile(countryCode, wasteRetailAndConsumerUrls),
-  diet: (countryCode: string) =>
-    fetchCountrySpecificFile(countryCode, dietsUrls),
-  rpcOriginWaste: (countryCode: string) =>
-    fetchCountrySpecificFile(countryCode, rpcOriginWasteUrls),
+  wasteRetailAndConsumer: (countryCode: string, signal?: AbortSignal) =>
+    fetchCountrySpecificFile(countryCode, wasteRetailAndConsumerUrls, signal),
+  diet: (countryCode: string, signal?: AbortSignal) =>
+    fetchCountrySpecificFile(countryCode, dietsUrls, signal),
+  rpcOriginWaste: (countryCode: string, signal?: AbortSignal) =>
+    fetchCountrySpecificFile(countryCode, rpcOriginWasteUrls, signal),
   sfaRecipes: () => fetchFile(sfaRecipesUrl),
 };
 

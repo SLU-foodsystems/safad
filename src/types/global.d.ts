@@ -80,7 +80,7 @@ declare global {
     comment: string;
     defaultName: (country: string) => string;
 
-    getDefault: (country: string) => Promise<string>;
+    getDefault: (country: string, signal?: AbortSignal) => Promise<string>;
     parser: (data: string, delim?: string) => T;
     setter: (data: T) => void;
 

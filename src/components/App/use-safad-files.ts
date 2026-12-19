@@ -36,60 +36,75 @@ export default function useSafadFiles(
     }
   };
 
-  watch(countryCode, () =>
+  const loadCountryFiles = (country: string, signal: AbortSignal) =>
     trackLoad(async () => {
-      resultsEngine.setCountryCode(countryCode.value);
+      try {
+        const promises: Promise<unknown>[] = [];
 
-      const promises: Promise<unknown>[] = [];
+        if (files.rpcOriginWasteFile.value.state === "default") {
+          promises.push(
+            resetFile(country, files.rpcOriginWasteFile.value, signal)
+          );
+        }
+        if (files.wasteRetailAndConsumerFile.value.state === "default") {
+          promises.push(
+            resetFile(country, files.wasteRetailAndConsumerFile.value, signal)
+          );
+        }
+        if (files.dietFile.value.state === "default") {
+          promises.push(
+            resetFile(country, files.dietFile.value, signal).catch((error) => {
+              if (signal.aborted) return;
 
-      if (files.rpcOriginWasteFile.value.state === "default") {
-        promises.push(
-          resetFile(countryCode.value, files.rpcOriginWasteFile.value)
-        );
+              const fileIsEmpty =
+                error instanceof CsvValidationError &&
+                error.type === CsvValidationErrorType.Empty;
+
+              if (fileIsEmpty && !hasDietFile(country)) {
+                files.diet.value = [];
+                return;
+              }
+
+              throw error;
+            })
+          );
+        }
+
+        await Promise.all(promises);
+        return !signal.aborted;
+      } catch (error) {
+        if (signal.aborted) return false;
+        throw error;
       }
-      if (files.wasteRetailAndConsumerFile.value.state === "default") {
-        promises.push(
-          resetFile(countryCode.value, files.wasteRetailAndConsumerFile.value)
-        );
-      }
-      if (files.dietFile.value.state === "default") {
-        promises.push(
-          resetFile(countryCode.value, files.dietFile.value).catch((err) => {
-            const fileIsEmpty =
-              err instanceof CsvValidationError &&
-              err.type === CsvValidationErrorType.Empty;
+    });
 
-            if (fileIsEmpty && !hasDietFile(countryCode.value)) {
-              files.diet.value = [];
-              return;
-            }
+  let countryLoadController: AbortController | undefined;
+  watch(countryCode, (country) => {
+    resultsEngine.setCountryCode(country);
+    countryLoadController?.abort();
 
-            throw err;
-          })
-        );
-      }
+    if (!isInitialized.value) return;
 
-      await Promise.all(promises);
-    })
-  );
+    const controller = new AbortController();
+    countryLoadController = controller;
+    return loadCountryFiles(country, controller.signal);
+  });
 
   onMounted(() =>
     trackLoad(async () => {
-      const setupDefaultDiet = !hasDietFile(countryCode.value)
+      const initialCountry = countryCode.value;
+      const setupDefaultDiet = !hasDietFile(initialCountry)
         ? Promise.resolve(files.dietFile.value.setter([]))
         : files.dietFile.value
-            .getDefault(countryCode.value)
+            .getDefault(initialCountry)
             .then((data: string) => {
               files.dietFile.value.setter(files.dietFile.value.parser(data));
             });
 
       await Promise.all([
-        DefaultInputFiles.configureResultsEngine(
-          resultsEngine,
-          countryCode.value
-        ),
+        DefaultInputFiles.configureResultsEngine(resultsEngine, initialCountry),
         files.sfaRecipesFile.value
-          .getDefault(countryCode.value)
+          .getDefault(initialCountry)
           .then((data: string) => {
             files.sfaRecipesFile.value.setter(
               files.sfaRecipesFile.value.parser(data)
@@ -97,6 +112,17 @@ export default function useSafadFiles(
           }),
         setupDefaultDiet,
       ]);
+
+      let loadedCountry = initialCountry;
+      while (loadedCountry !== countryCode.value) {
+        const country = countryCode.value;
+        resultsEngine.setCountryCode(country);
+        const controller = new AbortController();
+        countryLoadController = controller;
+        if (await loadCountryFiles(country, controller.signal)) {
+          loadedCountry = country;
+        }
+      }
 
       isInitialized.value = true;
     })

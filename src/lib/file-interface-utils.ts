@@ -13,13 +13,16 @@ interface SetFilePayload {
 
 export const resetFile = async <T>(
   countryCode: string,
-  fileInterface: InputFile<T> | null
+  fileInterface: InputFile<T> | null,
+  signal?: AbortSignal
 ) => {
   if (!fileInterface) return;
 
-  fileInterface.setter(
-    fileInterface.parser(await fileInterface.getDefault(countryCode))
-  );
+  const initialState = fileInterface.state;
+  const data = await fileInterface.getDefault(countryCode, signal);
+  if (signal?.aborted || fileInterface.state !== initialState) return;
+
+  fileInterface.setter(fileInterface.parser(data));
   const overrides: Partial<InputFile<T>> = {
     name: "",
     state: "default",
